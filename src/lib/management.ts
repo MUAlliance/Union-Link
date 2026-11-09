@@ -134,7 +134,6 @@ export async function updateOrganization(db: Db, actor: Actor, id: string, raw: 
 }
 
 export async function createServer(db: Db, actor: Actor, raw: unknown) {
-  superOnly(actor);
   const data = input.fields(raw, ["organizationId", "serverId", "displayName", "description", "gameAddress", "displayMode", "displayStartsAt", "displayEndsAt"]);
   const organizationId = input.uuid(input.text(data, "organizationId"));
   await requireOrganization(db, actor, organizationId, "ORG_EDIT");

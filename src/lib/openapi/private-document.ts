@@ -69,7 +69,7 @@ admin("post", "/tokens", "createApiToken", s.createdToken, r.CreateToken, [], fa
 admin("post", "/tokens/{tokenId}/revoke", "revokeApiToken", s.ok, s.ignoredJson);
 admin("post", "/organizations", "createOrganization", s.createdId, s.organizationCreate, [], true, 201);
 admin("patch", "/organizations/{organizationId}", "updateOrganization", s.ok, s.organizationUpdate, ["ORG_EDIT"]);
-admin("post", "/servers", "createServer", z.object({ serverId: s.serverId }).strict(), s.serverCreate, ["ORG_EDIT"], true, 201);
+admin("post", "/servers", "createServer", z.object({ serverId: s.serverId }).strict(), s.serverCreate, ["ORG_EDIT"], false, 201);
 admin("patch", "/servers/{serverId}", "updateServer", s.ok, s.serverUpdate, ["SERVER_EDIT"]);
 for (const [kind, param, id] of [["organizations", "organizationId", "archiveOrganization"], ["servers", "serverId", "archiveServer"]] as const)
   admin("post", `/${kind}/{${param}}/archive`, id, s.ok, s.archive, [], true);

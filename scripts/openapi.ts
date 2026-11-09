@@ -35,6 +35,8 @@ async function main() {
   sourceFiles.push("src/lib/execution-management-contract.ts", "src/lib/execution-settings.ts", "src/lib/execution-management.ts", "prisma/migrations/202610250001_execution_management/migration.sql");
   sourceFiles.push("src/lib/organization-launcher-auth.ts", "prisma/migrations/202611020002_organization_launcher_authorization/migration.sql");
   sourceFiles.push("src/lib/organization-launcher-policy.ts", "src/lib/organization-launcher-contract.ts", "prisma/migrations/202611020003_skin_site_launcher_authorization/migration.sql");
+  sourceFiles.push("prisma/migrations/202611090001_organization_server_registration/migration.sql");
+  sourceFiles.push("prisma/migrations/202611090002_server_registration_readback/migration.sql");
   sourceFiles.sort();
   outputs.set("docs/openapi/source-manifest.json", JSON.stringify(Object.fromEntries(await Promise.all(sourceFiles.map(async path => [path, createHash("sha256").update((await readFile(path, "utf8")).replace(/\r\n/g, "\n")).digest("hex")]))), null, 2) + "\n");
   outputs.set("docs/api-inventory.md", ["# Union Link API 接口清单", "",

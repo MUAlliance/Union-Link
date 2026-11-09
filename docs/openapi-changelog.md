@@ -1,5 +1,9 @@
 # OpenAPI 兼容性记录
 
+## 6.2.0 · 2026-11-09 组织管理员登记服务器
+
+创建服务器移除全局超管前置限制，改为目标组织的 ORG_EDIT（由 ORG_ADMIN 授予，Cookie＋同源）。组织管理员可登记本组织已有 MUA ID，普通 SERVER_ADMIN／SERVER_EDITOR、跨组织、停用成员及归档组织均不放行。新服务器默认不上架、排序为 0；全局排序、上架、归档仍仅超管操作。迁移 `202611090001_organization_server_registration` 为新服务器 INSERT 及登记时展示区间提供组织权限校验；`202611090002_server_registration_readback` 为 INSERT RETURNING 提供直接按行组织判权的 SELECT 策略，避免依赖 STABLE 函数重新查找尚不可见的新行。无新增表。OpenAPI 6.2.0，完整 94／公开 11；权限扩展已审查，保留旧基线。本地两份迁移均已应用，核心／RLS 40 项通过；独立临时 schema 的真实浏览器创建成功（201）、跨组织拒绝（404）、普通服务器编辑拒绝（403）均通过，测试库已清理。远端未部署。
+
 ## 6.1.1 · 2026-11-03 Launcher JWT 时间精度与身份诊断
 
 直接换票接受 RFC 7519 允许的有限小数秒 NumericDate，保留 exp／iat／nbf 的时间比较精度及现有到期保护。原合并的 IDENTITY_PROOF_UNSUPPORTED 改为 12 种固定错误码，分别指示适配器、JWT 解析、算法、关键头、发行者和七个身份声明字段的问题；保持 HTTP 503 及 error／code／params／requestId 结构，code 继续使用 diagnostics.game.* 前缀。错误不含字段值、原始 JWT 或解码异常，旧翻译键保留兼容。启动器错误码白名单同步，否则旧版只会显示 UNRECOGNIZED_BACKEND_ERROR。响应结构及操作数不变，OpenAPI 6.1.1，保留 6.1.0 基线，完整 94／公开 11；无需迁移，不修改授权、角色或签名。见 [换票诊断](launcher-game-token-exchange.md#身份格式错误)。

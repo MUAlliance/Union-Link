@@ -146,7 +146,8 @@ test("registration saves valid display windows, defaults legacy requests and pre
     await assert.rejects(m.createServer(db, f.root, { ...input, serverId: "BAD", ...schedule }), denied(400));
   }
   assert.equal(await db.server.count({ where: { serverId: "BAD" } }), 0);
-  await assert.rejects(m.createServer(db, f.admin, { ...input, serverId: "ADM" }), denied(403));
+  await m.createServer(db, f.admin, { ...input, serverId: "ADM" });
+  await assert.rejects(m.createServer(db, f.admin, { organizationId: f.other.id, serverId: "OUT", displayName: "Other organization" }));
   const state = await m.getState(db, f.admin);
   assert.equal(state.organizations[0].servers.find(server => server.serverId === "SCH")?.displayMode, "RANGE");
   await m.updateServer(db, f.admin, "SCH", { displayMode: "PERMANENT", themeColor: "#123456" });

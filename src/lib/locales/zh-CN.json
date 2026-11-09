@@ -1331,7 +1331,7 @@
       },
       "createServer": {
         "summary": "登记已有 MUA server ID",
-        "description": "仅超管且检查 ORG_EDIT。使用已有 3–5 位字母 ID，不另造 ID。登记时可选 displayMode=PERMANENT 或 RANGE，省略默认永久；区间须提供带时区的开始与结束时间且开始早于结束，永久模式时间须为空。箴言图片通过专用上传接口设置。\n\n写请求要求同源 Origin，Bearer 不能替代 Cookie。除图片上传外使用 application/json，必须包含正文。"
+        "description": "超管或目标组织管理员（组织范围 ORG_EDIT）可登记；普通服务器管理员及服务器编辑无此权限，归档组织拒绝登记。新服务器默认不上架，排序为 0；排序、上架及归档仍限超管。使用已有 3–5 位字母 ID，不另造 ID。登记时可选 displayMode=PERMANENT 或 RANGE，省略默认永久；区间须提供带时区的开始与结束时间且开始早于结束，永久模式时间须为空。箴言图片通过专用上传接口设置。\n\n写请求要求同源 Origin，Bearer 不能替代 Cookie。除图片上传外使用 application/json，必须包含正文。"
       },
       "updateServer": {
         "summary": "编辑服务器资料和展示配置",

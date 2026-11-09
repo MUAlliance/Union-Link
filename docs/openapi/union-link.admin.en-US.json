@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Union Link API",
-    "version": "6.1.1",
+    "version": "6.2.0",
     "description": "The complete panel reference includes Launcher, client automation, administration and authentication. Documentation access grants no business permissions. Each request still checks scope, RBAC, revisions and lifecycle. Follow upload, review, build and publication stages using actual progress."
   },
   "servers": [
@@ -29131,7 +29131,7 @@
           "Administration"
         ],
         "summary": "Register an existing MUA server ID",
-        "description": "Superadmin only with ORG_EDIT. Register an existing 3–5 letter MUA ID. Choose displayMode PERMANENT or RANGE during registration; omission defaults to permanent. Range requires timezone-qualified start and end timestamps with start before end. Permanent timestamps must be null or omitted. Managed server-mottos/ keys must be set through the image endpoint.\n\nWrites require same-origin Origin; Bearer cannot replace Cookie. Use application/json with a body except for image uploads.",
+        "description": "Superadmins or administrators of the target organization with organization-scoped ORG_EDIT may register servers. SERVER_ADMIN and SERVER_EDITOR are insufficient; archived organizations are rejected. New servers are unlisted with sortOrder 0; sorting, listing and archival remain superadmin-only. Register an existing 3–5 letter MUA ID. Choose displayMode PERMANENT or RANGE during registration; omission defaults to permanent. Range requires timezone-qualified start and end timestamps with start before end. Permanent timestamps must be null or omitted. Managed server-mottos/ keys must be set through the image endpoint.\n\nWrites require same-origin Origin; Bearer cannot replace Cookie. Use application/json with a body except for image uploads.",
         "security": [
           {
             "SessionCookie": []
@@ -29140,7 +29140,7 @@
         "x-permissions": [
           "ORG_EDIT"
         ],
-        "x-superadmin-only": true,
+        "x-superadmin-only": false,
         "x-request-body-max-bytes": 32768,
         "parameters": [
           {

@@ -14,6 +14,13 @@ import { visiblePaths } from "../src/components/admin/navigation-access";
 import { currentNavigation } from "../src/components/admin/navigation";
 import { GET as publicDocument } from "../src/app/openapi.json/route";
 
+test("organization administrators register servers with an ORG_EDIT panel session", () => {
+  const operation = adminOpenApi().paths!["/api/admin/servers"]!.post!;
+  assert.deepEqual(operation["x-permissions"], ["ORG_EDIT"]);
+  assert.equal(operation["x-superadmin-only"], false);
+  assert.deepEqual(operation.security, [{ SessionCookie: [] }]);
+});
+
 test("both locale documents expose only Launcher authentication and member resources", async () => {
   for (const locale of ["zh-CN", "en-US"] as const) {
     const document = publicOpenApi(locale), result = await validate(JSON.stringify(document));

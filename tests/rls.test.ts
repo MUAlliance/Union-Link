@@ -107,6 +107,35 @@ async function rejected(db: Db, work: () => Promise<unknown>) {
   await db.$executeRawUnsafe("ROLLBACK TO SAVEPOINT rejection");
   await db.$executeRawUnsafe("RELEASE SAVEPOINT rejection");
 }
+
+test("organization administrators register through RLS; server editors, cross-organization and archived targets are rejected", async () => {
+  const rollback = new Error("registration rollback");
+  await assert.rejects(as(f.root, async db => {
+    const editor = await db.account.create({ data: { displayName: "org server editor" } });
+    await m.setMember(db, f.root, f.org.id, editor.id, { roles: ["SERVER_EDITOR"], status: "ACTIVE" });
+    await setDatabaseActor(db, f.admin);
+    await m.createServer(db, f.admin, { organizationId: f.org.id, serverId: "REG", displayName: "Registered", displayMode: "RANGE",
+      displayStartsAt: "2026-11-09T00:00:00Z", displayEndsAt: "2026-11-10T00:00:00Z" });
+    const saved = await db.server.findUniqueOrThrow({ where: { serverId: "REG" }, include: { publication: true } });
+    assert.equal(saved.isListed, false); assert.equal(saved.sortOrder, 0); assert.equal(saved.displayMode, "RANGE");
+    assert.equal(saved.publication?.clientId, null); assert.equal(saved.publication?.revision, 0);
+    await assert.rejects(m.createServer(db, f.admin, { organizationId: f.other.id, serverId: "XRG", displayName: "Denied" }));
+    await assert.rejects(m.updateServer(db, f.admin, "REG", { isListed: true }));
+    await rejected(db, () => db.server.create({ data: { serverId: "XRG", organizationId: f.other.id, displayName: "Denied" } }));
+    await rejected(db, () => db.server.create({ data: { serverId: "LRG", organizationId: f.org.id, displayName: "Denied", isListed: true } }));
+    for (const actor of [editor, f.single, f.reader]) {
+      await setDatabaseActor(db, actor);
+      await assert.rejects(m.createServer(db, actor, { organizationId: f.org.id, serverId: "SRG", displayName: "Denied" }));
+      await rejected(db, () => db.server.create({ data: { serverId: "SRG", organizationId: f.org.id, displayName: "Denied" } }));
+    }
+    await setDatabaseActor(db, f.root);
+    await db.organization.update({ where: { id: f.org.id }, data: { archivedAt: new Date() } });
+    await setDatabaseActor(db, f.admin);
+    await assert.rejects(m.createServer(db, f.admin, { organizationId: f.org.id, serverId: "ARG", displayName: "Denied" }));
+    await rejected(db, () => db.server.create({ data: { serverId: "ARG", organizationId: f.org.id, displayName: "Denied" } }));
+    throw rollback;
+  }), error => error === rollback);
+});
 test("all runtime roles are restricted and every business table forces RLS", async () => {
   for (const purpose of ["web", "auth", "worker", "public"] as const) await validateDatabase(purpose);
   const mapping = await owner.$queryRawUnsafe<{ role: keyof typeof rolePermissions; permission: string }[]>(`SELECT * FROM "${schema}_authz".role_permission ORDER BY role,permission`);

@@ -46,6 +46,26 @@ function editor(state: State, server: Server) {
   return renderToStaticMarkup(<AdminProvider initial={state}><ServerEditorContent server={server} onSaved={() => {}} /></AdminProvider>);
 }
 
+test("only organization administrators and superadmins can register in active organizations, including empty ones", () => {
+  for (const role of ["ORG_ADMIN", "SERVER_ADMIN", "SERVER_EDITOR", "READ_ONLY", "PLAYER"] as const) {
+    const { state } = fixture([...rolePermissions.SERVER_ADMIN]);
+    const allowed = role === "ORG_ADMIN";
+    state.organizations[0].permissions = [...rolePermissions[role]];
+    const page = () => renderToStaticMarkup(<AdminProvider initial={state}><ServersPage /></AdminProvider>);
+    assert.equal(page().includes("登记服务器"), allowed, role);
+    state.organizations[0].servers = [];
+    assert.equal(page().includes("登记服务器"), allowed, `${role}: empty organization`);
+    state.organizations.unshift({ ...state.organizations[0], id: "00000000-0000-4000-8000-000000000009", displayName: "Other", permissions: [] });
+    const form = renderToStaticMarkup(<AdminProvider initial={state}><ServerEditorContent onSaved={() => {}} /></AdminProvider>);
+    assert.equal(form.includes('name="serverId"'), allowed, role);
+    if (allowed) { assert(form.includes("NPU")); assert(!form.includes("Other")); }
+    state.organizations[1].archivedAt = new Date();
+    assert(!page().includes("登记服务器"));
+  }
+  const { state } = fixture([], true);
+  assert(renderToStaticMarkup(<AdminProvider initial={state}><ServersPage /></AdminProvider>).includes("登记服务器"));
+});
+
 test("scheduled display uses Beijing time, validates calendar dates and shows translated status subtitles", () => {
   assert.equal(displayTimeIso("2026-10-12T08:00"), "2026-10-12T00:00:00.000Z");
   assert.equal(displayTimeInput("2026-10-12T00:00:00.000Z"), "2026-10-12T08:00:00");

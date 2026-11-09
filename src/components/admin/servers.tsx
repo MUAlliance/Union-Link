@@ -42,9 +42,10 @@ export function ServerEditorContent({ server: initialServer, onSaved }: { server
   const server = initialServer ?? state.organizations.flatMap(org => org.servers).find(server => server.serverId === createdServerId);
   useEffect(() => () => { if (pendingMotto) URL.revokeObjectURL(pendingMotto.previewUrl); }, [pendingMotto]);
   const superAdmin = state.actor.isSuperAdmin;
+  const registrationOrganizations = organizations.filter(org => !org.archivedAt && (superAdmin || org.permissions.includes("ORG_EDIT")));
   const organization = state.organizations.find(org => org.id === server?.organizationId);
   const archived = !!server?.archivedAt || !!organization?.archivedAt;
-  const canEdit = !archived && (superAdmin || !!server?.permissions.includes("SERVER_EDIT"));
+  const canEdit = !archived && (server ? superAdmin || server.permissions.includes("SERVER_EDIT") : registrationOrganizations.length > 0);
   const listing = !!server && superAdmin;
   const base = { displayName: nameSchema, description: textSchema(), gameAddress: textSchema(255) };
   const scheduleFields = { displayMode: z.enum(["PERMANENT", "RANGE"]), displayStartsAt: z.string(), displayEndsAt: z.string() };
@@ -63,7 +64,7 @@ export function ServerEditorContent({ server: initialServer, onSaved }: { server
   const schema = server ? listing ? profileSchema.extend({ ...colorField, ...listingFields }).superRefine(validateSchedule) : profileSchema.extend(colorField).superRefine(validateSchedule)
     : profileSchema.extend({ organizationId: z.string().uuid(t("servers.selectAnOrganization")), serverId: z.string().regex(/^[A-Za-z]{3,5}$/, t("servers.idMustBeTheExisting35EnglishLetters")) }).superRefine(validateSchedule);
   const fields: Field[] = [
-    ...(!server ? [{ name: "organizationId", label: t("clientUpload.organization"), type: "select" as const, options: organizations.filter(org => !org.archivedAt).map(org => ({ value: org.id, label: org.displayName, translate: false })) }, { name: "serverId", label: "MUA server ID", hint: t("servers.useTheExistingMuaIdItCannotBeChanged"), placeholder: "NPUR" }] : []),
+    ...(!server ? [{ name: "organizationId", label: t("clientUpload.organization"), type: "select" as const, options: registrationOrganizations.map(org => ({ value: org.id, label: org.displayName, translate: false })) }, { name: "serverId", label: "MUA server ID", hint: t("servers.useTheExistingMuaIdItCannotBeChanged"), placeholder: "NPUR" }] : []),
     { name: "displayName", label: t("servers.displayAlias"), placeholder: "NPU RELEASE" },
     { name: "description", label: t("organizations.description"), type: "textarea" },
     { name: "gameAddress", label: t("servers.connectionAddress"), placeholder: "play.example.edu:25565" },
@@ -78,7 +79,7 @@ export function ServerEditorContent({ server: initialServer, onSaved }: { server
       { name: "isListed", label: t("servers.markAsListed"), type: "checkbox" as const, hint: t("servers.appearsPubliclyOnlyWithAValidCurrentReleaseAnd") },
     ] : []),
   ];
-  if (!server && !superAdmin) return null;
+  if (!server && !canEdit) return null;
   return <div className="space-y-6">
     {server && <section className="space-y-3" aria-label={t("servers.serverStatus")}>
       <h3 className="font-medium">{t("servers.serverStatus")}</h3>
@@ -100,7 +101,7 @@ export function ServerEditorContent({ server: initialServer, onSaved }: { server
       displayName: server?.displayName ?? "", description: server?.description ?? "", gameAddress: server?.gameAddress ?? "",
       ...(canEdit ? { displayMode: server?.displayMode ?? "PERMANENT", displayStartsAt: displayTimeInput(server?.displayStartsAt ?? null), displayEndsAt: displayTimeInput(server?.displayEndsAt ?? null) } : {}),
       ...(server ? { themeColor: server.themeColor ?? "", ...(listing ? { sortOrder: String(server.sortOrder), isListed: server.isListed } : {}) }
-        : { serverId: "", organizationId: organizations.find(org => !org.archivedAt)?.id ?? "" }),
+        : { serverId: "", organizationId: registrationOrganizations[0]?.id ?? "" }),
     }} onSubmit={async values => {
       const payload = { ...values, ...(listing ? { sortOrder: Number(values.sortOrder) } : {}), ...(canEdit ? { displayStartsAt: values.displayMode === "RANGE" ? displayTimeIso(String(values.displayStartsAt)) : null, displayEndsAt: values.displayMode === "RANGE" ? displayTimeIso(String(values.displayEndsAt)) : null } : {}) };
       const ok = await run(async () => {
@@ -144,7 +145,7 @@ function ServerEditor({ server }: { server?: Server }) {
 
 export function ServersPage() {
   const { t } = useI18n();
-  const { state, servers } = useAdmin();
+  const { state, servers, organizations } = useAdmin();
   const organization = (server: Server) => state.organizations.find(org => org.id === server.organizationId);
   const columns: ColumnDef<Server>[] = [
     { id: "motto", header: t("serverMotto.serverMotto"), enableSorting: false, enableHiding: false, cell: ({ row }) => <MottoPreview table className="w-full min-w-48" src={row.original.mottoImageUrl} alt={t("serverMotto.imageAlt", { "server": row.original.displayName })} /> },
@@ -166,7 +167,7 @@ export function ServersPage() {
     { id: "actions", header: t("clients.actions"), enableHiding: false, cell: ({ row }) => <ServerEditor server={row.original} /> },
   ];
   return <>
-    <Heading title={t("navigation.servers")} description={t("servers.manageServerDetailsLauncherDisplayAndDistributionStatusTogether")} action={state.actor.isSuperAdmin && <ServerEditor />} />
+    <Heading title={t("navigation.servers")} description={t("servers.manageServerDetailsLauncherDisplayAndDistributionStatusTogether")} action={organizations.some(org => !org.archivedAt && (state.actor.isSuperAdmin || org.permissions.includes("ORG_EDIT"))) && <ServerEditor />} />
     <Alert><AlertDescription>{t("servers.statusLightsProbeMinecraftJavaServersEveryMinuteHover")}</AlertDescription></Alert>
     <DataTable data={servers} columns={columns} columnClassNames={{ motto: { header: "w-48", cell: "relative w-48 p-0" } }} getRowId={server => server.serverId} empty={t("servers.noAccessibleServersCreateAnOrganizationAndRegisterA")} />
   </>;
