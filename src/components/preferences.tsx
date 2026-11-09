@@ -2,16 +2,16 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ThemeProvider, useTheme } from "next-themes";
 import { NextIntlClientProvider, useTranslations } from "next-intl";
-import { Languages, Moon, Sun } from "lucide-react";
+import { Languages, Monitor, Moon, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { LOCALE_COOKIE, localizedDate, parseLocale, translator, messages, hasMessage, messageValues, type Locale, type Translate } from "@/lib/i18n";
 import { useHydrated } from "@/components/use-hydrated";
 
 type Preferences = { locale: Locale; setLocale: (locale: Locale) => void; t: Translate; formatDate: (value: unknown) => string };
 const PreferencesContext = createContext<Preferences>({ locale: "zh-CN", setLocale: () => {}, t: translator("zh-CN"), formatDate: value => localizedDate(value, "zh-CN") });
 export function AppThemeProvider({ children }: { children: ReactNode }) {
-  return <ThemeProvider attribute="class" storageKey="mua-theme" themes={["light", "dark"]} defaultTheme="light" enableSystem={false} disableTransitionOnChange>{children}</ThemeProvider>;
+  return <ThemeProvider attribute="class" storageKey="mua-theme" themes={["light", "dark"]} defaultTheme="dark" enableSystem disableTransitionOnChange>{children}</ThemeProvider>;
 }
 export function PreferenceProvider({ initialLocale = "zh-CN", withTheme = true, children }: { initialLocale?: Locale; withTheme?: boolean; children: ReactNode }) {
   const [locale, setLocaleState] = useState(initialLocale);
@@ -39,14 +39,20 @@ export const useI18n = () => useContext(PreferencesContext);
 
 export function PreferenceControls() {
   const { locale, setLocale, t } = useI18n();
-  const { resolvedTheme, setTheme } = useTheme();
+  const { theme, setTheme } = useTheme();
   const hydrated = useHydrated();
   // Both icons render identically during SSR; CSS uses the class applied before paint.
   return <div className="flex shrink-0 items-center gap-1">
     <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={t("preferences.language.toggle")} title={t("preferences.language.toggle")}><Languages className="size-4" /></Button></DropdownMenuTrigger>
       <DropdownMenuContent align="end"><DropdownMenuItem lang="zh-CN" onSelect={() => setLocale("zh-CN")} aria-current={locale === "zh-CN" ? "true" : undefined}>简体中文{locale === "zh-CN" && " ✓"}</DropdownMenuItem><DropdownMenuItem lang="en-US" onSelect={() => setLocale("en-US")} aria-current={locale === "en-US" ? "true" : undefined}>English{locale === "en-US" && " ✓"}</DropdownMenuItem></DropdownMenuContent>
     </DropdownMenu>
-    <Button variant="ghost" size="icon" disabled={!hydrated} aria-pressed={hydrated && resolvedTheme === "dark"} aria-label={t("preferences.theme.toggle")} title={t("preferences.theme.toggle")} onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}><Moon className="size-4 dark:hidden" /><Sun className="hidden size-4 dark:block" /></Button>
+    <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" disabled={!hydrated} aria-label={t("preferences.theme.toggle")} title={t("preferences.theme.toggle")}>{hydrated && theme === "system" ? <Monitor className="size-4" /> : <><Moon className="size-4 dark:hidden" /><Sun className="hidden size-4 dark:block" /></>}</Button></DropdownMenuTrigger>
+      <DropdownMenuContent align="end"><DropdownMenuRadioGroup value={hydrated ? theme : undefined} onValueChange={setTheme}>
+        <DropdownMenuRadioItem value="light"><Sun className="size-4" />{t("preferences.theme.light")}</DropdownMenuRadioItem>
+        <DropdownMenuRadioItem value="dark"><Moon className="size-4" />{t("preferences.theme.dark")}</DropdownMenuRadioItem>
+        <DropdownMenuRadioItem value="system"><Monitor className="size-4" />{t("preferences.theme.system")}</DropdownMenuRadioItem>
+      </DropdownMenuRadioGroup></DropdownMenuContent>
+    </DropdownMenu>
   </div>;
 }
 

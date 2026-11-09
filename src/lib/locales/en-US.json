@@ -1013,7 +1013,10 @@
       "toggle": "Change language"
     },
     "theme": {
-      "toggle": "Toggle light / dark theme"
+      "toggle": "Choose theme",
+      "light": "Light",
+      "dark": "Dark",
+      "system": "Automatic"
     }
   },
   "roles": {

@@ -1013,7 +1013,10 @@
       "toggle": "切换语言"
     },
     "theme": {
-      "toggle": "切换黑白主题"
+      "toggle": "选择主题",
+      "light": "浅色",
+      "dark": "暗色",
+      "system": "自动"
     }
   },
   "roles": {

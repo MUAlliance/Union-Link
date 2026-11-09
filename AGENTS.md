@@ -10,6 +10,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## MUA Launcher 项目约定
 
+- 2026-11-09 主题偏好：主题菜单提供浅色／暗色／自动，未保存偏好时默认暗色，保留已有选择。自动以 `mua-theme=system` 持久化，通过 next-themes 跟随浏览器 prefers-color-scheme 并实时响应系统变化；按所选 theme 而非 resolvedTheme 标记菜单选中项。中英文词典同步，详情见 [界面偏好](docs/interface-preferences.md)。此条替代下方默认白色的旧约定。
+
 - 2026-11-09 服务器登记：移除创建服务器的全局超管前置限制，目标组织 ORG_ADMIN 通过组织范围 ORG_EDIT 可登记本组织既有 MUA ID；普通 SERVER_ADMIN／SERVER_EDITOR（含组织范围）不能创建。前端按钮、组织选项和 POST 均按此检查；停用成员、跨组织及归档组织拒绝。新服务器默认不上架、排序为 0；排序、上架、服务器归档／恢复仍仅超管。迁移 `202611090001_organization_server_registration`／`202611090002_server_registration_readback` 分别增加登记策略及 INSERT RETURNING 的组织范围读取策略，无新增表；OpenAPI 6.2.0，完整 94／公开 11。本地已迁移，核心／RLS 40 项及真实浏览器创建／HTTP 越权测试通过，临时测试 schema 已清理；远端未部署。
 
 - 2026-11-03 Launcher 身份校验：Passport JWT 的 exp／iat／nbf 接受有限小数秒 NumericDate，保留过期、时钟偏差及角色归属校验。原合并身份格式错误拆为 12 种固定诊断码，区分适配器、JWT 格式、算法、关键头、发行者及 sub／selectedProfile／exp／nbf／iat／aud／jti；HTTP 503 与结构化错误包络保留，不回显声明值、令牌或解析异常。启动器同步诊断白名单；OpenAPI 6.1.1，完整 94／公开 11，无迁移。见 [换票诊断](docs/launcher-game-token-exchange.md#身份格式错误)。

@@ -88,29 +88,30 @@ test("password disclosure cannot change the server markup before hydration", asy
   } finally { release(); }
 });
 
-test("saved dark theme hydrates consistently on login and admin pages and keeps its pressed state", async ({ page, baseURL }) => {
+test("saved dark theme hydrates consistently on login and admin pages and keeps its selection", async ({ page, baseURL }) => {
   await page.addInitScript(() => { if (!localStorage.getItem("mua-theme")) localStorage.setItem("mua-theme", "dark"); });
   await page.goto("/login");
-  const toggle = page.getByRole("button", { name: "切换黑白主题", exact: true });
+  const toggle = page.getByRole("button", { name: "选择主题", exact: true });
   await expect(toggle).toBeEnabled();
-  await expect(toggle).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("html")).toHaveClass(/dark/);
   await page.screenshot({ path: ".local/dark-theme-login.png", caret: "initial" });
   await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await page.getByRole("menuitemradio", { name: "浅色", exact: true }).click();
+  await expect(page.locator("html")).toHaveClass(/light/);
   await page.reload();
-  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator("html")).toHaveClass(/light/);
   await expect(toggle).toBeEnabled();
   await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("menuitemradio", { name: "暗色", exact: true }).click();
+  await expect(page.locator("html")).toHaveClass(/dark/);
   try {
     const login = await page.request.post("/api/auth/login", { headers: { Origin: baseURL! }, data: await credentials() });
     expect(login.status()).toBe(200);
     await page.goto("/admin/organizations");
-    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("html")).toHaveClass(/dark/);
     await expect(toggle).toBeEnabled();
     await page.reload();
-    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("html")).toHaveClass(/dark/);
     await expect(toggle).toBeEnabled();
     await expect(page.locator("html")).toHaveClass(/dark/);
     await expect(page.locator('[data-slot="sidebar-inner"]')).toHaveCSS("background-color", "rgb(17, 27, 39)");
@@ -137,7 +138,8 @@ test("saved dark theme hydrates consistently on login and admin pages and keeps 
     await expect(page.getByRole("heading", { name: "Organization", exact: true })).toBeVisible();
     await page.reload();
     await expect(page.getByRole("heading", { name: "Organization", exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Toggle light / dark theme", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: "Choose theme", exact: true })).toBeEnabled();
+    await expect(page.locator("html")).toHaveClass(/dark/);
     await page.goto("/admin");
     await expect(page.getByRole("heading", { name: "Console", exact: true })).toBeVisible();
     await expect(page.locator('[data-slot="area-chart"]').first().locator('.recharts-area-curve[d], .recharts-area-dots circle')).not.toHaveCount(0);

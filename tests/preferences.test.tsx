@@ -37,7 +37,7 @@ test("translated templates preserve supplied business text and localize dynamic 
 
 test("Chinese and English login, settings and table controls render in the selected locale", () => {
   const en = render("en-US", <><LoginForm /><SettingsPage /><DataTable data={[]} columns={[]} /></>);
-  for (const value of ["Sign in to Union Link", "Username", "Password", "Maximum upload size (MB)", "Save upload size", "No records", "Next page", "Change language", "Toggle light / dark theme"]) assert(en.includes(value), value);
+  for (const value of ["Sign in to Union Link", "Username", "Password", "Maximum upload size (MB)", "Save upload size", "No records", "Next page", "Change language", "Choose theme"]) assert(en.includes(value), value);
   for (const value of ["登录 Union Link", "账号安全", "暂无记录", "最大上传大小"]) assert(!en.includes(value), value);
   assert(en.includes('value="1024"'));
   const zh = render("zh-CN", <><LoginForm /><SettingsPage /></>); assert(zh.includes("登录 Union Link")); assert(zh.includes("最大上传大小"));
@@ -69,6 +69,6 @@ test("probe tooltips and dates follow locale without changing measurements", () 
 
 test("language and theme controls are accessible and emit pre-paint theme restoration", () => {
   const html = render("en-US", <PreferenceControls />);
-  assert(html.includes('aria-label="Change language"')); assert(html.includes('aria-label="Toggle light / dark theme"'));
+  assert(html.includes('aria-label="Change language"')); assert(html.includes('aria-label="Choose theme"'));
   assert(html.includes("mua-theme")); assert(html.includes('dark:hidden')); assert(html.includes('dark:block'));
 });
