@@ -15,6 +15,13 @@ import { audit } from "./management";
 import { appOrigin, json } from "./http";
 import { AppError } from "./errors";
 
+function gameQuotaLimit(envKey: string, fallback: number, min: number, max: number) {
+  const raw = process.env[envKey]?.trim();
+  if (!raw) return fallback;
+  const parsed = Number(raw);
+  return Number.isInteger(parsed) && parsed >= min && parsed <= max ? parsed : fallback;
+}
+
 // Deliberately no IP derived from arbitrary forwarded headers. Shared DB quotas are authoritative.
 async function quota(entries: [string, number][]) {
   await locked(async db => {
@@ -65,7 +72,9 @@ export async function listGameProviders() {
 export async function startGameLogin(raw: unknown, clientKey?: string) {
   const input = gameLoginStartInput.safeParse(raw); gameCheck(input.success, 400, "INVALID_REQUEST");
   await validateDatabase("auth");
-  await quota([["start", 120], [`provider:${input.data.providerId}:start`, 60], ...(clientKey ? [[`${clientKey}:start`, 20] as [string, number]] : [])]);
+  const globalStart = gameQuotaLimit("LAUNCHER_GAME_START_QUOTA", 600, 10, 10000);
+  const providerStart = gameQuotaLimit("LAUNCHER_GAME_PROVIDER_START_QUOTA", 240, 10, 5000);
+  await quota([["start", globalStart], [`provider:${input.data.providerId}:start`, providerStart], ...(clientKey ? [[`${clientKey}:start`, 20] as [string, number]] : [])]);
   const nonce = randomBytes(32).toString("base64url");
   const attempt = await locked(async db => {
     const p = await db.launcherAuthProvider.findUnique({ where: { id: input.data.providerId } });
@@ -89,7 +98,10 @@ function databaseDenied(error: unknown, depth = 0): boolean {
 export async function exchangeGameLogin(raw: unknown, transport?: GameTransport, clientKey?: string) {
   const input = gameLoginExchangeInput.safeParse(raw); gameCheck(input.success, 400, "INVALID_REQUEST"); const v = input.data;
   await validateDatabase("auth");
-  await quota([["exchange", 300], [`attempt:${v.attemptId}`, 5], ...(clientKey ? [[`${clientKey}:exchange`, 20] as [string, number]] : [])]);
+  const globalExchange = gameQuotaLimit("LAUNCHER_GAME_EXCHANGE_QUOTA", 900, 10, 10000);
+  const providerExchange = gameQuotaLimit("LAUNCHER_GAME_PROVIDER_EXCHANGE_QUOTA", 240, 10, 5000);
+  const maxVerifying = gameQuotaLimit("LAUNCHER_GAME_PROVIDER_MAX_VERIFYING", 16, 1, 128);
+  await quota([["exchange", globalExchange], [`attempt:${v.attemptId}`, 5], ...(clientKey ? [[`${clientKey}:exchange`, 20] as [string, number]] : [])]);
   const provider = await locked(async db => {
     const a = await db.launcherGameLoginAttempt.findUnique({ where: { id: v.attemptId }, include: { provider: true } });
     gameCheck(a && a.expiresAt > new Date(), 400, "LOGIN_ATTEMPT_INVALID");
@@ -97,12 +109,12 @@ export async function exchangeGameLogin(raw: unknown, transport?: GameTransport,
     gameCheck(same(a.nonceHash, tokenDigest(v.nonce)) && same(a.codeChallenge, createHash("sha256").update(v.codeVerifier).digest("base64url")), 400, "LOGIN_ATTEMPT_INVALID");
     await providerValid(db, a.providerId, a.providerRevision);
     const active = await db.launcherGameLoginAttempt.count({ where: { providerId: a.providerId, status: "VERIFYING", expiresAt: { gt: new Date() } } });
-    gameCheck(active < 4, 429, "RATE_LIMITED");
+    gameCheck(active < maxVerifying, 429, "RATE_LIMITED");
     await db.launcherGameLoginAttempt.update({ where: { id: a.id }, data: { status: "VERIFYING" } });
     return a.provider;
   }, authPrisma);
   try {
-    await quota([[`provider:${provider.id}:exchange`, 60], ...(clientKey ? [[`${clientKey}:provider:${provider.id}`, 10] as [string, number]] : [])]);
+    await quota([[`provider:${provider.id}:exchange`, providerExchange], ...(clientKey ? [[`${clientKey}:provider:${provider.id}`, 10] as [string, number]] : [])]);
     const identity = await verifyGameIdentity(provider, v, transport);
     await quota([[`account:${identity.subject}`, 10]]);
     const expiresAt = new Date(Math.min(Date.now() + 900_000, identity.upstreamExpiresAt.getTime() - 30_000));
