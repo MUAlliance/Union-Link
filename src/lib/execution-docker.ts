@@ -9,6 +9,7 @@ import { executionPlanSchema, executionPlanDigest, type ExecutionBackend, type E
 import type { ExecutionContainer } from "./execution-management-contract";
 import { executionPolicy, ExecutionError, type ExecutionPolicy } from "./execution-policy";
 import { writeExecutionArchive, readExecutionArchive } from "./execution-archive";
+import { withSandboxMutex } from "./sandbox-mutex";
 
 const LABEL = "org.unionlink.execution";
 const UID = "65532:65532";
@@ -144,6 +145,7 @@ export class DockerExecutionBackend {
       await this.observer?.({ executionId: id, daemonId: runtime.daemonId, architecture: runtime.architecture, state: "PREPARING", containers: tracked });
       resources = true;
       await this.must(["volume", "create", ...this.labels(id, expires), volume], { signal });
+      return await withSandboxMutex(async () => {
       let container: string | undefined, containerName = "";
       while (!container) {
         signal.throwIfAborted();
@@ -197,6 +199,7 @@ export class DockerExecutionBackend {
       });
       if (!artifacts) throw new ExecutionError("integrity", false, "artifact-manifest");
       return { protocolVersion: 1, executionId: id, planSha256: executionPlanDigest(plan), image: runtime.image, architecture: runtime.architecture, artifacts };
+      }, signal);
     } catch (error) {
       if (error instanceof ExecutionError && error.reason === "cleanup") throw error;
       if (externalSignal.aborted) throw externalSignal.reason;
