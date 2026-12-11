@@ -18,6 +18,18 @@ const currentSchema = JSON.stringify([Object.entries(Prisma)
   .sort(([a], [b]) => a.localeCompare(b)), modelEnums]);
 const checked = globalDb.muaChecked ??= new WeakSet();
 const pending = new WeakMap<PrismaClient, Promise<void>>();
+const defaultPoolMax: Record<DatabasePurpose, number> = { web: 30, public: 30, auth: 15, worker: 10, migration: 5 };
+function poolOption(name: string, fallback: number, min: number, max: number) {
+  const raw = process.env[name]?.trim();
+  if (!raw) return fallback;
+  const parsed = Number(raw);
+  return Number.isInteger(parsed) && parsed >= min && parsed <= max ? parsed : fallback;
+}
+function poolMax(purpose: DatabasePurpose) {
+  const specific = `DATABASE_${purpose.toUpperCase()}_POOL_MAX`;
+  if (process.env[specific]?.trim()) return poolOption(specific, defaultPoolMax[purpose], 1, 200);
+  return poolOption("DATABASE_POOL_MAX", defaultPoolMax[purpose], 1, 200);
+}
 export function getPrisma(purpose: DatabasePurpose): PrismaClient {
   let client = clients.get(purpose);
   if (client && clientSchemas.get(purpose) !== currentSchema) {
@@ -32,7 +44,9 @@ export function getPrisma(purpose: DatabasePurpose): PrismaClient {
     if (!connectionString) throw new Error(`${urls[purpose]} is required for ${purpose}; privileged fallback is disabled`);
     const schema = process.env.DATABASE_SCHEMA ?? "public";
     if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(schema)) throw new Error("Invalid DATABASE_SCHEMA");
-    client = new PrismaClient({ adapter: new PrismaPg({ connectionString, options: `-c search_path=${schema},pg_catalog`, connectionTimeoutMillis: 5000, pipeline: true }, { schema }) });
+    const max = poolMax(purpose);
+    const connectionTimeoutMillis = poolOption("DATABASE_POOL_TIMEOUT_MS", 10000, 1000, 60000);
+    client = new PrismaClient({ adapter: new PrismaPg({ connectionString, options: `-c search_path=${schema},pg_catalog`, max, idleTimeoutMillis: 30000, connectionTimeoutMillis, pipeline: true }, { schema }) });
     clients.set(purpose, client);
     clientSchemas.set(purpose, currentSchema);
   }

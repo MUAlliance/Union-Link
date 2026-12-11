@@ -120,15 +120,71 @@ async function packageLinks(serverId: string, releaseId: string, format: number,
     refreshUrl: refreshUrl(selected, update?.baseReleaseId ?? null, baseManifestSha256), full: fullLink };
 }
 
+const DOWNLOAD_CACHE_MAX_ENTRIES = 512;
+type HeadResult = NonNullable<Awaited<ReturnType<typeof storedHead>>>;
+const manifestCache = new Map<string, { expiresAt: number; bytes: Buffer }>();
+const artifactHeadCache = new Map<string, { expiresAt: number; head: HeadResult }>();
+
+function cacheTtlMs(envKey: string, prodDefaultMs: number, maxMs: number) {
+  const raw = process.env[envKey]?.trim();
+  if (raw !== undefined && raw !== "") {
+    const parsed = Number(raw);
+    if (Number.isInteger(parsed) && parsed >= 0 && parsed <= maxMs) return parsed;
+  }
+  return process.env.NODE_ENV === "production" ? prodDefaultMs : 0;
+}
+
+function lruGet<T extends { expiresAt: number }>(cache: Map<string, T>, key: string): T | undefined {
+  const entry = cache.get(key);
+  if (!entry) return undefined;
+  if (entry.expiresAt <= Date.now()) {
+    cache.delete(key);
+    return undefined;
+  }
+  cache.delete(key);
+  cache.set(key, entry);
+  return entry;
+}
+
+function lruSet<T extends { expiresAt: number }>(cache: Map<string, T>, key: string, value: T) {
+  if (cache.has(key)) cache.delete(key);
+  else if (cache.size >= DOWNLOAD_CACHE_MAX_ENTRIES) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
+  cache.set(key, value);
+}
+
+export function clearDownloadCaches() {
+  manifestCache.clear();
+  artifactHeadCache.clear();
+}
+
 async function checkedArtifact(artifact: PackageArtifacts["full"]) {
-  const found = await storedHead(packagesBucket(), artifact.key).catch(() => { throw new AppError(503, diagnosticText("diagnostics.clientDownload.unableToValidateDistributionArtifacts")); });
+  const ttl = cacheTtlMs("ARTIFACT_HEAD_CACHE_TTL_MS", 60_000, 600_000);
+  const bucket = packagesBucket();
+  const cacheKey = `${bucket}\0${artifact.key}\0${artifact.size}\0${artifact.sha256}`;
+  if (ttl > 0) {
+    const hit = lruGet(artifactHeadCache, cacheKey);
+    if (hit) return hit.head;
+  }
+  const found = await storedHead(bucket, artifact.key).catch(() => { throw new AppError(503, diagnosticText("diagnostics.clientDownload.unableToValidateDistributionArtifacts")); });
   invariant(found?.ContentLength === artifact.size && found.Metadata?.sha256 === artifact.sha256, 503, diagnosticText("diagnostics.clientDownload.distributionArtifactsAreMissingOrFailedValidation"));
+  if (ttl > 0) lruSet(artifactHeadCache, cacheKey, { expiresAt: Date.now() + ttl, head: found });
   return found;
 }
 
 async function checkedManifestBytes(key: string, sha256: string) {
+  const ttl = cacheTtlMs("MANIFEST_CACHE_TTL_MS", 300_000, 3_600_000);
+  const bucket = packagesBucket();
+  const cacheKey = `${bucket}\0${key}\0${sha256}`;
+  if (ttl > 0) {
+    const hit = lruGet(manifestCache, cacheKey);
+    if (hit) return hit.bytes;
+  }
   const bytes = await readObject(key).catch(() => { throw new AppError(503, diagnosticText("diagnostics.clientDownload.thePublishedManifestIsMissingOrUnreadable")); });
   invariant(muaDigest(bytes) === sha256, 503, diagnosticText("diagnostics.clientDownload.thePublishedManifestDigestDoesNotMatch"));
+  if (ttl > 0) lruSet(manifestCache, cacheKey, { expiresAt: Date.now() + ttl, bytes });
   return bytes;
 }
 function publishedDocument<T>(read: () => T): T {

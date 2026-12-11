@@ -36,5 +36,12 @@ export function storageConfiguration(env: Record<string, string | undefined> = p
   return { provider, endpoint, region, accessKeyId, secretAccessKey, sessionToken: value("SESSION_TOKEN"), forcePathStyle, customDomain };
 }
 
+export function internalStorageConfiguration(env: Record<string, string | undefined> = process.env): StorageConfiguration {
+  const internalEndpoint = env.OSS_INTERNAL_ENDPOINT?.trim();
+  if (!internalEndpoint) return storageConfiguration(env);
+  const customDomain = internalEndpoint.includes("{bucket}") ? env.OSS_CUSTOM_DOMAIN : "false";
+  return storageConfiguration({ ...env, OSS_ENDPOINT: internalEndpoint, OSS_CUSTOM_DOMAIN: customDomain });
+}
+
 export const storageBucket = (kind: "PACKAGES" | "CAS" | "ENVIRONMENTS") =>
   process.env[`OSS_${kind}_BUCKET`] ?? process.env[`S3_${kind}_BUCKET`] ?? `mua-${kind.toLowerCase()}`;

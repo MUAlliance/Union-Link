@@ -4,7 +4,7 @@ import "server-only";
 import { createReadStream } from "node:fs";
 import { createHash } from "node:crypto";
 import { invariant } from "./errors";
-import { storageConfiguration, storageBucket } from "./object-storage/config";
+import { internalStorageConfiguration, storageConfiguration, storageBucket } from "./object-storage/config";
 import { createS3Storage } from "./object-storage/s3";
 import { createAliStorage } from "./object-storage/ali";
 import { createTencentStorage } from "./object-storage/tencent";
@@ -18,15 +18,30 @@ export const packagesBucket = () => storageBucket("PACKAGES");
 export const casBucket = () => storageBucket("CAS");
 export const environmentsBucket = () => storageBucket("ENVIRONMENTS");
 let cached: { configuration: string; client: ObjectStorage } | undefined;
+let cachedPublic: { configuration: string; client: ObjectStorage } | undefined;
+function createStorageInstance(settings: ReturnType<typeof storageConfiguration>): ObjectStorage {
+  const native = settings.provider === "ali" ? createAliStorage(settings) : settings.provider === "tencent" ? createTencentStorage(settings)
+    : settings.provider === "huawei" ? createHuaweiStorage(settings) : undefined;
+  return native ? guardImmutableStorage(native) : createS3Storage(settings);
+}
+/** Server-side storage client. Uses OSS_INTERNAL_ENDPOINT when configured to keep Worker/Web-to-OSS traffic on the cloud private network. */
 export function storageClient() {
-  const settings = storageConfiguration();
+  const settings = internalStorageConfiguration();
   const configuration = JSON.stringify(settings);
   if (cached?.configuration === configuration) return cached.client;
   cached?.client.destroy();
-  const native = settings.provider === "ali" ? createAliStorage(settings) : settings.provider === "tencent" ? createTencentStorage(settings)
-    : settings.provider === "huawei" ? createHuaweiStorage(settings) : undefined;
-  const client = native ? guardImmutableStorage(native) : createS3Storage(settings);
+  const client = createStorageInstance(settings);
   cached = { configuration, client }; return client;
+}
+/** Public-facing storage client used strictly for generating browser/Launcher presigned URLs (OSS_ENDPOINT). */
+export function publicStorageClient() {
+  const settings = storageConfiguration();
+  const configuration = JSON.stringify(settings);
+  if (cached?.configuration === configuration) return cached.client;
+  if (cachedPublic?.configuration === configuration) return cachedPublic.client;
+  cachedPublic?.client.destroy();
+  const client = createStorageInstance(settings);
+  cachedPublic = { configuration, client }; return client;
 }
 export const missingObject = (error: unknown) => !!error && typeof error === "object" && "$metadata" in error &&
   (error.$metadata as { httpStatusCode?: number }).httpStatusCode === 404;
@@ -77,7 +92,7 @@ export async function beginMultipart(key: string) {
 }
 export function signPart(key: string, uploadId: string, partNumber: number, contentLength: number) {
   invariant(Number.isSafeInteger(contentLength) && contentLength > 0 && contentLength <= 64 * 1024 * 1024, 400, diagnosticText("diagnostics.storage.invalidUploadPartSize"));
-  return storageClient().signUploadPart({ Bucket: packagesBucket(), Key: key, UploadId: uploadId, PartNumber: partNumber, ContentLength: contentLength }, { expiresIn: 600 });
+  return publicStorageClient().signUploadPart({ Bucket: packagesBucket(), Key: key, UploadId: uploadId, PartNumber: partNumber, ContentLength: contentLength }, { expiresIn: 600 });
 }
 export async function completeMultipart(key: string, uploadId: string, size: number, partSize: number, parts: { partNumber: number; etag: string }[]) {
   const client = storageClient(); const identity = { Bucket: packagesBucket(), Key: key, UploadId: uploadId };
@@ -104,7 +119,7 @@ export async function abortMultipart(key: string, uploadId: string) {
 export async function signedDownloadInfo(key: string, bucket = packagesBucket(), fileName?: string) {
   const disposition = fileName ? `attachment; filename="client.muapack"; filename*=UTF-8''${encodeURIComponent(fileName).replaceAll("'", "%27")}` : undefined;
   const signingDate = new Date(Math.floor(Date.now() / 1000) * 1000), expiresIn = 300;
-  const url = await storageClient().signDownload({ Bucket: bucket, Key: key, ResponseContentDisposition: disposition }, { expiresIn, signingDate });
+  const url = await publicStorageClient().signDownload({ Bucket: bucket, Key: key, ResponseContentDisposition: disposition }, { expiresIn, signingDate });
   return { url, expiresIn, expiresAt: new Date(signingDate.getTime() + expiresIn * 1000).toISOString() };
 }
 export async function signedDownload(key: string, bucket = packagesBucket(), fileName?: string) {

@@ -115,7 +115,7 @@ export function createProbeCache(probe: (address: string) => Promise<ServerProbe
     try {
       const value = await probe(address);
       for (const [key, entry] of cache) if (entry.expires <= Date.now()) cache.delete(key);
-      if (cache.size >= 512) cache.delete(cache.keys().next().value!);
+      if (cache.size >= 2048) cache.delete(cache.keys().next().value!);
       cache.set(address, { value, expires: Date.now() + ttl }); return value;
     } finally { const next = waiters.shift(); if (next) next(); else active--; }
   }
