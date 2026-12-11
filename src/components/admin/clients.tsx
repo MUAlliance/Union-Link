@@ -32,6 +32,8 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@
 import { muaPlatformSchema, type MuaPlatformManifest, type MuaFile } from "@/lib/muapack-contract";
 import type { RecipeManifest } from "@/lib/muapack-v2-contract";
 import type { RecipeImportStatistics } from "@/lib/recipe-inventory";
+import { hasUnacknowledgedSecurityWarnings, malwareScanSummarySchema } from "@/lib/malware-scan-contract";
+import { MalwareScanReport } from "./malware-scan-report";
 
 type ClientRow = Awaited<ReturnType<typeof clientList>>[number];
 type Draft = ClientRow["drafts"][number];
@@ -191,19 +193,25 @@ function VersionHistory({ row }: { row: ClientRow }) {
 function ReviewDialog({ row, draft }: { row: ClientRow; draft: Draft }) {
   const { t } = useI18n();
   const { run, busy } = useAdmin(); const [open, setOpen] = useState(false); const [note, setNote] = useState("");
+  const [ackSecurity, setAckSecurity] = useState(false);
   const [packageRevision, setPackageRevision] = useState(draft.packageRevision);
   const [manifest, setManifest] = useState<ReleaseManifest | RecipeManifest | null>(null); const [error, setError] = useState("");
+  const parsedScan = draft.upload?.scanSummary ? malwareScanSummarySchema.safeParse(draft.upload.scanSummary) : null;
+  const requiresSecurityAck = hasUnacknowledgedSecurityWarnings(parsedScan?.success ? parsedScan.data : null);
   useEffect(() => {
     if (!open) return; let active = true;
     void api<ReleaseManifest | RecipeManifest>(`/api/v1/clients/${row.clientId}/drafts/${draft.id}/manifest`).then(data => { if (active) { setManifest(data); setError(""); } }).catch(error => { if (active) setError(error instanceof Error ? serializeError(error) : t("clients.couldNotReadFileList")); });
     return () => { active = false; };
   }, [open, row.clientId, draft.id, t]);
   const columns: ColumnDef<PackFile>[] = [{ accessorKey: "path", header: t("clientShared.path") }, { accessorKey: "size", header: t("clientShared.size"), cell: ({ getValue }) => formatBytes(Number(getValue())) }, { accessorKey: "policy", header: t("clients.filePolicy") }, { accessorKey: "sha256", header: "SHA-256", cell: ({ getValue }) => <code className="text-xs" title={String(getValue())}>{String(getValue()).slice(0, 16)}…</code> }];
-  return <Dialog open={open} onOpenChange={value => { if (value) setPackageRevision(draft.packageRevision); setOpen(value); }}><DialogTrigger asChild><Button size="sm" variant="outline">{t("clients.viewReview")}</Button></DialogTrigger><DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-4xl"><DialogHeader><DialogTitle>{draft.name} · {draft.versionLabel}</DialogTitle><DialogDescription>{row.organizationName} / {row.serverName} ({row.serverId}) · {t(statusLabels[draft.status])}</DialogDescription></DialogHeader>
+  return <Dialog open={open} onOpenChange={value => { if (value) { setPackageRevision(draft.packageRevision); setAckSecurity(false); } setOpen(value); }}><DialogTrigger asChild><Button size="sm" variant="outline">{t("clients.viewReview")}</Button></DialogTrigger><DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-4xl"><DialogHeader><DialogTitle>{draft.name} · {draft.versionLabel}</DialogTitle><DialogDescription>{row.organizationName} / {row.serverName} ({row.serverId}) · {t(statusLabels[draft.status])}</DialogDescription></DialogHeader>
     <p className="text-xs text-muted-foreground">{draft.packageFormatVersion === 2 ? t("clients.v2PackagingRevision", { "revision": draft.packageRevision }) : t("clients.v1PlatformPlan", { "revision": draft.packageRevision, "platforms": draft.packageBuilds.map(build => build.platform).join("、") })}</p>{packageRevision !== draft.packageRevision && <Alert variant="destructive"><AlertDescription>{t("clients.thePackagingPlanChangedCloseAndReopenThisReview")}</AlertDescription></Alert>}
+    <MalwareScanReport summary={draft.upload?.scanSummary} acknowledged={draft.securityWarningsAcknowledged} />
     <Tabs defaultValue="details"><TabsList><TabsTrigger value="details">{t("clients.versionDetails")}</TabsTrigger><TabsTrigger value="files">{t("clients.fileList")}</TabsTrigger></TabsList><TabsContent value="details" className="mt-4"><VersionDetails version={draft} clientId={row.clientId} /></TabsContent><TabsContent value="files" className="mt-4">{manifest ? manifest.format === "mua-recipe-manifest" ? <><p className="mb-3 text-xs text-muted-foreground">{t("clients.remoteFilesAreDeclarationsTheirBytesAreNotVerified")}</p><RecipeFileTable files={manifest.files} /></> : <DataTable data={manifest.files} columns={columns} /> : <p className="text-sm text-muted-foreground">{formatMessage(t, error) || t("clients.loadingFileList")}</p>}</TabsContent></Tabs>
-    {draft.status === "SUBMITTED" && row.permissions.includes("DRAFT_REVIEW") && !row.archived && !row.blocked && <div className="space-y-3 border-t pt-5"><Input placeholder={t("clients.reviewNotesRequiredForRejection")} value={note} onChange={event => setNote(event.target.value)} /><div className="flex justify-end gap-3">{([ ["reject", t("clients.reject")], ["approve", t("clients.approveReview")] ] as const).map(([decision, label]) => <Button key={decision} variant={decision === "reject" ? "outline" : "default"} disabled={busy || !manifest || packageRevision !== draft.packageRevision || (decision === "reject" && !note.trim())} onClick={async () => {
-      if (await run(() => api(`/api/v1/clients/${row.clientId}/drafts/${draft.id}/review`, "POST", { decision, note, contentRevision: draft.contentRevision, packageRevision }), decision === "approve" ? t("clients.approvedAwaitingPublicationVariant") : t("clients.rejected"))) setOpen(false);
+    {draft.status === "SUBMITTED" && row.permissions.includes("DRAFT_REVIEW") && !row.archived && !row.blocked && <div className="space-y-3 border-t pt-5"><Input placeholder={t("clients.reviewNotesRequiredForRejection")} value={note} onChange={event => setNote(event.target.value)} />
+      {requiresSecurityAck && <label className="flex items-start gap-2 text-xs text-foreground"><input type="checkbox" className="mt-0.5" checked={ackSecurity} onChange={event => setAckSecurity(event.target.checked)} /><span>{t("malwareScan.acknowledgeCheckbox")}</span></label>}
+      <div className="flex justify-end gap-3">{([ ["reject", t("clients.reject")], ["approve", t("clients.approveReview")] ] as const).map(([decision, label]) => <Button key={decision} variant={decision === "reject" ? "outline" : "default"} disabled={busy || !manifest || packageRevision !== draft.packageRevision || (decision === "reject" && !note.trim()) || (decision === "approve" && requiresSecurityAck && !ackSecurity)} onClick={async () => {
+      if (await run(() => api(`/api/v1/clients/${row.clientId}/drafts/${draft.id}/review`, "POST", { decision, note, contentRevision: draft.contentRevision, packageRevision, ...(decision === "approve" && requiresSecurityAck ? { acknowledgeSecurityWarnings: true } : {}) }), decision === "approve" ? t("clients.approvedAwaitingPublicationVariant") : t("clients.rejected"))) setOpen(false);
     }}>{label}</Button>)}</div></div>}
   </DialogContent></Dialog>;
 }

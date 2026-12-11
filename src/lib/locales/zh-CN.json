@@ -7,7 +7,7 @@
   },
   "executionSettings": {
     "exited": "已退出",
-    "title": "安装器运行环境", "description": "选择后续 Forge 等安装器任务的运行方式。状态由实际执行任务的 Worker 上报。",
+    "title": "安全容器", "description": "选择 Union Link 在面对高危操作时运行的环境。裸机运行不会进行杀毒检测。",
     "loading": "正在读取运行状态…", "mode": "运行方式", "docker": "Docker + gVisor（默认）", "bare": "裸机运行", "save": "保存运行方式", "saved": "运行方式已保存",
     "dockerUnavailable": "Docker + gVisor 暂不可用：没有 Worker 上报有效的运行时及镜像验收结果。该选项已禁用，系统不会自动切换到裸机运行。",
     "bareWarning": "裸机运行共享 Worker 账号的文件权限和网络，不具备 Docker 的 CPU、内存、磁盘及 PID 隔离。请仅在可信的专用主机上启用。",
@@ -232,9 +232,56 @@
     "acceptedFiles": ".minecraft ZIP／Modrinth mrpack／PCL 导出 ZIP · 最大 {maxMb} MB",
     "processing": {
       "downloading": "客户端信息已识别 · 正在下载整合包文件 {percent}%",
+      "scanning": "正在进行 YARA-X 恶意文件静态扫描 {percent}%",
       "validating": "客户端已识别 · 正在检查文件 {percent}%",
       "progress": "正在处理客户端 {percent}%"
     }
+  },
+  "malwareScan": {
+    "reportTitle": "YARA-X 安全扫描报告",
+    "noReport": "此上传暂无安全扫描报告（历史上传或未完成扫描）。",
+    "verdictClean": "扫描通过",
+    "verdictWarn": "存在告警（需人工复核）",
+    "verdictBlock": "高危阻断",
+    "rulesetDigest": "规则集指纹",
+    "scannerMode": "扫描模式",
+    "scannerVersion": "引擎版本",
+    "scannedLocal": "已扫本地文件",
+    "cachedFiles": "CAS 缓存复用",
+    "skippedMedia": "跳过媒体文件",
+    "sampledJars": "抽样 JAR",
+    "unscannedRemote": "v2 未扫远程声明",
+    "samplingCappedNotice": "已达到单次上传受控解压预算上限，按风险分值优先抽样扫描高风险 JAR。",
+    "remoteBoundaryNotice": "注意：muapack v2 远程声明文件（共 {count} 个）由启动器直接下载，服务端未扫描其二进制内容。",
+    "findingsTitle": "规则命中明细",
+    "noFindings": "未命中任何恶意或可疑特征规则。",
+    "colPath": "文件路径",
+    "colRule": "命中规则",
+    "colSeverity": "级别",
+    "colSha256": "SHA-256",
+    "allowlistedBadge": "已加白放行",
+    "acknowledgeCheckbox": "我已核实上述 YARA-X 安全扫描告警并确认放行此版本",
+    "acknowledgedNote": "审核员已确认安全扫描告警。",
+    "settingsTitle": "YARA-X 安全扫描与误报白名单",
+    "settingsDescription": "查看 Worker 扫描引擎状态，并按精确 SHA-256 管理已知误报文件放行白名单（仅超管可操作并审计）。",
+    "scannerStatus": "扫描器状态",
+    "scannerReady": "就绪",
+    "scannerDisabledBare": "已停用（裸机模式）",
+    "scannerUnavailable": "不可用（上传将按 Fail-Closed 阻断）",
+    "scannerUnknown": "尚未收到 Worker 扫描器上报",
+    "addAllowlist": "添加 SHA-256 放行白名单",
+    "sha256Label": "文件 SHA-256（64 位十六进制）",
+    "fileNameHintLabel": "文件名备注（可选）",
+    "ruleNamesLabel": "限定规则名（可选，每行一个，留空则放行该文件全部规则）",
+    "reasonLabel": "放行原因（必填，至少 5 个字符）",
+    "saveAllowlist": "保存白名单",
+    "allowlistSaved": "已添加到安全扫描白名单",
+    "revokeAllowlist": "撤销",
+    "allowlistRevoked": "已撤销白名单记录",
+    "allowlistEmpty": "暂无白名单记录",
+    "revokedBadge": "已撤销",
+    "activeBadge": "生效中",
+    "allRules": "全部规则"
   },
   "clients": {
     "binding": {
@@ -1088,6 +1135,18 @@
         "summary": "超管读取启动器认证来源配置",
         "description": "OAuth 使用独立五分钟 Lax Cookie、一次性 state 和 S256 PKCE；Launcher 会话仅成员读取。跨组织申请和审批使用有权限的管理员 Cookie 与同源校验，范围及自动新增选项绑定审批修订。"
       },
+      "listMalwareAllowlist": {
+        "summary": "超管读取安全扫描白名单与引擎状态",
+        "description": "返回按 SHA-256 登记的 YARA-X 误报放行白名单及最新 Worker 上报的扫描器健康状态。仅限 MUA 超管浏览器会话。"
+      },
+      "createMalwareAllowlist": {
+        "summary": "超管新增安全扫描 SHA-256 白名单",
+        "description": "按精确 64 位文件 SHA-256 与必填审计原因登记误报放行白名单，可选限定规则名。仅限 MUA 超管 Cookie 与同源校验。"
+      },
+      "revokeMalwareAllowlist": {
+        "summary": "超管撤销安全扫描白名单记录",
+        "description": "软撤销既有 SHA-256 白名单记录并写入审计日志。仅限 MUA 超管 Cookie 与同源校验。"
+      },
       "saveLauncherProvider": {
         "summary": "超管核准或停用启动器认证来源",
         "description": "仅超管 Cookie 且同源。新建使用随机 UUID 和 revision=0，修改携带当前 revision。来源必须对应目录主地址或别名，身份 CODE/地址创建后不能改写；后端从 bsRoot 按 ALI 标准发现 authApiRoot，跟随经逐跳安全校验的 HTTPS 重定向，支持相对或绝对 X-Authlib-Injector-API-Location；没有 ALI 时使用最终响应地址，不猜测路径。启用或重新核准时解析并保存地址，发现失败返回 502，不保存变更；已有来源停用不依赖上游连通。须确认实际 OAuth UID 对应关系和上游日志脱敏，并记录版本/验收说明。保存递增修订，使旧来源会话失效；目录变动须重新核准。"
@@ -1465,6 +1524,19 @@
     "packPolicy": {
       "sensitiveFilesBlocked": "敏感文件阻止发布，请清理源包后重新导入",
       "filtered": "已在导入前过滤 {count} 个敏感文件条目"
+    },
+    "malwareScan": {
+      "scannerUnavailable": "YARA-X 安全扫描引擎不可用，已按安全策略阻断本次上传",
+      "scannerConfigurationInvalid": "YARA-X 安全扫描配置无效（{field}）",
+      "scanTimedOut": "YARA-X 安全扫描超时，已阻断本次上传",
+      "malwareDetectedBlocked": "检测到 {count} 处高危恶意特征（首个命中规则：{rule}），已阻断本次上传",
+      "archiveSafetyLimitExceeded": "归档安全校验未通过（{reason}），已阻断本次上传",
+      "scanExecutionFailed": "YARA-X 安全扫描执行失败，已阻断本次上传",
+      "warningsDetected": "YARA-X 安全扫描发现 {count} 处中低危告警，请在审核页人工核实后确认放行",
+      "acknowledgeWarningsRequired": "此版本存在未确认的 YARA-X 安全扫描告警，批准前必须勾选确认",
+      "allowlistEntryAlreadyExists": "该 SHA-256 已在生效中的白名单内",
+      "allowlistEntryNotFound": "未找到对应的白名单记录",
+      "allowlistEntryAlreadyRevoked": "该白名单记录已撤销"
     },
     "apiAuth": {
       "thisAccountHasNoAdministrationPermissions": "此账号没有后台管理权限",

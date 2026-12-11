@@ -11,6 +11,8 @@ import { DockerClient } from "./execution-docker-client";
 import { BareExecutionBackend, barePolicy, bareProfileIdentity, probeBare } from "./execution-bare";
 import { executionPolicy, executionProfileIdentity, ExecutionError } from "./execution-policy";
 import { serializeError, diagnosticText } from "./diagnostics";
+import { probeMalwareScanner } from "./malware-scan-runner";
+import { workerExecutionMode } from "./execution-settings";
 export type ExecutionContext = { mode: ExecutionMode; profile: string; workerId: string; buildId: string };
 export async function executionContext(mode: ExecutionMode, workerId: string, buildId: string): Promise<ExecutionContext> {
   return { mode, workerId, buildId, profile: mode === "BARE" ? await bareProfileIdentity() : executionProfileIdentity() };
@@ -39,6 +41,8 @@ export async function executionHostStatus(daemon?: (id: string) => void): Promis
       await new DockerExecutionBackend(policy).probe(AbortSignal.timeout(20000)); status.gvisor.verified = true; status.gvisor.ready = true;
     } else status.gvisor.reason = diagnosticText("diagnostics.execution.backendUnavailable");
   } catch (error) { status.gvisor.reason = error instanceof ExecutionError ? serializeError(error) : diagnosticText("diagnostics.execution.backendUnavailable"); }
+  const mode = await workerExecutionMode(workerPrisma).catch(() => "DOCKER_GVISOR" as const);
+  status.malwareScanner = await probeMalwareScanner(mode);
   status.sampledAt = new Date().toISOString(); return executionHostSchema.parse(status);
 }
 export async function recordExecutionHost(workerId: string, client: PrismaClient = workerPrisma) {

@@ -4,6 +4,7 @@ import { translator, type Translate } from "./i18n";
 import type { DiagnosticView } from "./diagnostics";
 import { selectedPlatformsSchema } from "./muapack-contract";
 import type { RecipeImportStatistics } from "./recipe-inventory";
+import type { MalwareScanSummary } from "./malware-scan-contract";
 export const MAX_MODS = 2000;
 export const packageFormatVersionSchema = z.union([z.literal(1), z.literal(2)]);
 export type PackageFormatVersion = z.infer<typeof packageFormatVersionSchema>;
@@ -41,7 +42,7 @@ export type ClientInspection = DetectedRuntime & {
   pack?: { format: "modrinth"; wrapper: "pcl" | null; name: string; version: string; summary: string | null };
   importFiles?: ImportFile[];
 };
-export type UploadPhase = "FETCHING" | "INSPECTING" | "SELECT_INSTANCE" | "DOWNLOADING" | "CAS";
+export type UploadPhase = "FETCHING" | "INSPECTING" | "SELECT_INSTANCE" | "DOWNLOADING" | "SCANNING" | "CAS";
 export function runtimeAutofill(info: Pick<DetectedRuntime, "minecraftVersion" | "javaVersion">, current: Pick<ClientMetadata, "minecraftVersion" | "javaVersion">,
   baseline: Pick<ClientMetadata, "minecraftVersion" | "javaVersion">) {
   return {
@@ -61,6 +62,7 @@ export type UploadView = DiagnosticView<{
   packageFormatVersion: PackageFormatVersion;
   status: string; progress: number; error: string | null; draftId: string | null;
   statistics: UpdateStatistics | null; detectedMods: string[]; warnings: string[];
+  scanSummary?: MalwareScanSummary | null;
   recipeStatistics?: RecipeImportStatistics | null;
   comparisonDraftId?: string | null; comparisonStatistics?: UpdateStatistics | null;
   processingPhase: UploadPhase | null; detectedInfo: ClientInspection | null; selectedInstanceId: string | null;
@@ -73,6 +75,7 @@ export function uploadProcessingLabel(upload: Pick<UploadView, "status" | "proce
   if (upload.processingPhase === "FETCHING") return t("system.readingUploadedPack");
   if (upload.processingPhase === "INSPECTING") return t("system.detectingClientDetails");
   if (upload.processingPhase === "DOWNLOADING") return t("clientUpload.processing.downloading", { percent: upload.progress });
+  if (upload.processingPhase === "SCANNING") return t("clientUpload.processing.scanning", { percent: upload.progress });
   if (upload.processingPhase === "CAS") return t("clientUpload.processing.validating", { percent: upload.progress });
   return t("clientUpload.processing.progress", { percent: upload.progress });
 }

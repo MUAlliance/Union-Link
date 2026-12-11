@@ -93,6 +93,7 @@ type InspectionOptions = {
   downloadSettings?: DownloadSettings;
   onDownloading?: (info: ClientInspection) => Promise<void>;
   onCas?: (info: ClientInspection) => Promise<void>;
+  onLocalFile?: (file: { path: string; localPath: string; sha256: string; size: number }) => Promise<void>;
   downloadFile?: typeof downloadRemoteFile;
   packageFormatVersion?: 1 | 2;
 };
@@ -173,6 +174,7 @@ export async function parseClientPack(path: string, tempDirectory: string, previ
       await pipeline(await openEntry(zip, entry), meter, createWriteStream(local), { signal });
       invariant(size === entry.uncompressedSize && (crc >>> 0) === entry.crc32, 422, diagnosticText("diagnostics.packParser.zipFileValidationFailed0", { arg0: target }));
       const sha256 = hash.digest("hex");
+      await options.onLocalFile?.({ path: target, localPath: local, sha256, size });
       if (!seenHashes.has(sha256)) { if (await (options.storeCas ?? putCas)(sha256, local, size)) newDataSize += size; seenHashes.add(sha256); }
       files.push({ path: target, sha256, size, policy: filePolicy(target) }); progress(Math.floor((i + 1) / list.length * 95));
     }
@@ -268,6 +270,7 @@ async function parseModrinthZip(zip: ZipFile, list: Entry[], temp: string, previ
         source: { type: "remote", downloads: target.remote.downloads } });
       else {
         const local = join(temp, `override-${i}`); const result = await extractEntry(zip, target.entry!, local, signal);
+        await options.onLocalFile?.({ path: target.path, localPath: local, sha256: result.sha256, size: result.size });
         if (!hashes.has(result.sha256)) { if (await (options.storeCas ?? putCas)(result.sha256, local, result.size)) newLocalDataSize += result.size; hashes.set(result.sha256, result.size); }
         Object.assign(target.view!, { status: "VERIFIED", downloadedBytes: result.size, hashes: { sha256: result.sha256 } });
         recipeFiles.push({ ...common, hashes: { sha256: result.sha256 }, size: result.size,
@@ -321,6 +324,7 @@ async function parseModrinthZip(zip: ZipFile, list: Entry[], temp: string, previ
     if (target.entry) { target.local = join(temp, `override-${i}`); Object.assign(target, await extractEntry(zip, target.entry, target.local, signal));
       target.view!.status = "VERIFIED"; target.view!.downloadedBytes = target.size!; }
     const { sha256, size, local } = target; invariant(sha256 && size !== undefined && local, 422, diagnosticText("diagnostics.packParser.anImportedFileHasNotBeenVerified"));
+    await options.onLocalFile?.({ path: target.path, localPath: local, sha256, size });
     if (!hashes.has(sha256)) { if (await (options.storeCas ?? putCas)(sha256, local, size)) newDataSize += size; hashes.add(sha256); }
     files.push({ path: target.path, sha256, size, policy: filePolicy(target.path), ...(target.optional ? { optional: true } : {}) });
     progress(50 + Math.floor((i + 1) / ordered.length * 45));

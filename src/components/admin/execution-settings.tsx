@@ -16,7 +16,7 @@ export function ExecutionSettingsCard() {
     refresh(); const timer = setInterval(refresh, 10000); return () => { active = false; clearInterval(timer); };
   }, []);
   const mode = draft?.mode ?? data?.mode ?? "DOCKER_GVISOR";
-  return <Card className="min-w-0"><CardHeader><CardTitle>{t("executionSettings.title")}</CardTitle><CardDescription>{t("executionSettings.description")}</CardDescription></CardHeader><CardContent className="space-y-5 break-words">
+  return <Card className="flex h-full min-w-0 flex-col"><CardHeader><CardTitle>{t("executionSettings.title")}</CardTitle><CardDescription>{t("executionSettings.description")}</CardDescription></CardHeader><CardContent className="flex flex-1 min-h-0 flex-col gap-5 break-words">
     {error && <p role="alert" className="text-sm text-destructive">{formatMessage(t, error)}</p>}
     {!data ? <p role="status">{t("executionSettings.loading")}</p> : <>
       <div className="flex flex-wrap items-end gap-3"><div className="grid gap-2 text-sm"><label htmlFor="execution-mode">{t("executionSettings.mode")}</label>
@@ -28,15 +28,42 @@ export function ExecutionSettingsCard() {
       </div>
       {!data.dockerAvailable && <p className="text-sm text-muted-foreground">{t("executionSettings.dockerUnavailable")}</p>}
       {mode === "BARE" && <p role="note" className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">{t("executionSettings.bareWarning")}</p>}
-      <div className="space-y-3" aria-label={t("executionSettings.workerStatus")}>
-        {!data.workers.length && <p className="text-sm text-muted-foreground">{t("executionSettings.noWorkers")}</p>}
-        {data.workers.map(worker => <div key={worker.id} className="rounded-md border p-3 text-sm"><div className="flex flex-wrap justify-between gap-2"><code className="break-all text-xs">{worker.id}</code><span className="text-muted-foreground">{t(worker.fresh ? "executionSettings.fresh" : "executionSettings.stale")} · {formatDate(worker.lastSeen)}</span></div>
-          {worker.status ? <div className="mt-3 grid gap-2 md:grid-cols-3"><p>Docker · {t(worker.status.docker.connected ? "executionSettings.connected" : worker.status.docker.installed ? "executionSettings.disconnected" : "executionSettings.notInstalled")}{worker.status.docker.version ? ` (${worker.status.docker.version})` : ""}</p>
-            <p>gVisor · {t(worker.status.gvisor.verified ? "executionSettings.verified" : worker.status.gvisor.registered ? "executionSettings.notReady" : "executionSettings.notRegistered")}</p>
-            <p>Java · {worker.status.bare.version ?? t("executionSettings.unavailable")}</p>
-            {worker.status.gvisor.reason && <p className="text-xs text-muted-foreground md:col-span-3">{formatMessage(t, worker.status.gvisor.reason)}</p>}
-          </div> : <p className="mt-2 text-muted-foreground">{t("executionSettings.notReported")}</p>}
-        </div>)}
+      <div className="flex-1 min-h-[12rem] xl:relative xl:min-h-0" aria-label={t("executionSettings.workerStatus")}>
+        <div className="h-full overflow-auto rounded-md border xl:absolute xl:inset-0">
+          <table className="w-full text-left text-xs">
+            <thead className="sticky top-0 z-10 border-b bg-muted/80 backdrop-blur-sm">
+              <tr>
+                <th className="p-2.5 font-medium">{t("executionSettings.worker")}</th>
+                <th className="p-2.5 font-medium">Docker</th>
+                <th className="p-2.5 font-medium">gVisor</th>
+                <th className="p-2.5 font-medium">Java</th>
+              </tr>
+            </thead>
+            <tbody>
+              {!data.workers.length ? (
+                <tr><td colSpan={4} className="p-4 text-center text-muted-foreground">{t("executionSettings.noWorkers")}</td></tr>
+              ) : data.workers.map(worker => (
+                <tr key={worker.id} className="border-b align-top last:border-0">
+                  <td className="p-2.5">
+                    <code className="break-all font-medium">{worker.id}</code>
+                    <p className="mt-1 text-muted-foreground">{t(worker.fresh ? "executionSettings.fresh" : "executionSettings.stale")} · {formatDate(worker.lastSeen)}</p>
+                  </td>
+                  {worker.status ? <>
+                    <td className="p-2.5">
+                      <p>{t(worker.status.docker.connected ? "executionSettings.connected" : worker.status.docker.installed ? "executionSettings.disconnected" : "executionSettings.notInstalled")}</p>
+                      {worker.status.docker.version && <p className="mt-0.5 text-muted-foreground">{worker.status.docker.version}</p>}
+                    </td>
+                    <td className="p-2.5">
+                      <p>{t(worker.status.gvisor.verified ? "executionSettings.verified" : worker.status.gvisor.registered ? "executionSettings.notReady" : "executionSettings.notRegistered")}</p>
+                      {worker.status.gvisor.reason && <p className="mt-0.5 text-muted-foreground">{formatMessage(t, worker.status.gvisor.reason)}</p>}
+                    </td>
+                    <td className="p-2.5">{worker.status.bare.version ?? t("executionSettings.unavailable")}</td>
+                  </> : <td colSpan={3} className="p-2.5 text-muted-foreground">{t("executionSettings.notReported")}</td>}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     </>}
   </CardContent></Card>;

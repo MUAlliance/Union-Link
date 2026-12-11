@@ -22,6 +22,11 @@ import { comparisonDraft } from "./draft-lifecycle";
 import { audit } from "./management";
 import type { ClientInspection, PackFile, ReleaseManifest } from "./client-contract";
 import { workerDownloadSettings } from "./download-settings";
+import { workerExecutionMode } from "./execution-settings";
+import { createUploadScanner } from "./malware-scan-service";
+import { MalwareScanError } from "./malware-scan-policy";
+import type { MalwareScanRunner } from "./malware-scan-runner";
+import type { MalwareScanSummary } from "./malware-scan-contract";
 
 async function authorizedOwner(db: Db, upload: { createdById: string; clientId: string; baseReleaseId: string | null; comparisonDraftId: string | null }) {
   const account = await db.account.findUnique({ where: { id: upload.createdById } });
@@ -46,10 +51,14 @@ export async function claimUpload(client: PrismaClient = prisma) {
       detectedInfo: Prisma.JsonNull, detectedMods: [], warnings: [] } });
   }, client);
 }
-export async function runUploadWorker(client: PrismaClient = prisma) {
+export async function runUploadWorker(
+  client: PrismaClient = prisma,
+  options?: { malwareScanRunner?: MalwareScanRunner },
+) {
   const upload = await claimUpload(client); if (!upload) return false;
   const temp = await mkdtemp(join(tmpdir(), "mua-client-worker-"));
   const abort = new AbortController(); let progress = 0; let renewing = false;
+  let capturedScanSummary: MalwareScanSummary | null = null;
   const owner = { id: upload.id, status: "PROCESSING" as const, leaseToken: upload.leaseToken };
   const renew = setInterval(() => {
     if (renewing) return; renewing = true;
@@ -86,11 +95,22 @@ export async function runUploadWorker(client: PrismaClient = prisma) {
       invariant(scope.client.currentReleaseId === fresh.baseReleaseId && scope.client.revision === fresh.basePublicationRevision, 409, diagnosticText("diagnostics.clientWorker.theCurrentVersionHasChangedUploadTheLatestCompleteClient"));
       await db.clientUpload.update({ where: { id: upload.id }, data });
     }, client);
+    const execMode = await workerExecutionMode(client);
+    const scanner = execMode === "DOCKER_GVISOR"
+      ? await createUploadScanner({
+          client,
+          mode: execMode,
+          tempDir: temp,
+          runner: options?.malwareScanRunner,
+          signal: abort.signal,
+        })
+      : null;
     const parsed = await parseClientPack(local, temp, previous, previousVersion, Number(upload.size), value => { progress = value; }, abort.signal, {
       selectedInstanceId: upload.selectedInstanceId,
       packageFormatVersion: upload.packageFormatVersion === 2 ? 2 : 1,
       downloadSettings: await workerDownloadSettings(client),
       onInspecting: () => checkpoint({ processingPhase: "INSPECTING" }),
+      onLocalFile: scanner ? file => scanner.recordLocalFile(file) : undefined,
       storeCas: (sha, path, size) => putTrackedCas(upload.clientId, sha, path, size, client),
       onInspected: (info: ClientInspection, mods: string[]) => checkpoint({
         detectedInfo: info as unknown as Prisma.InputJsonObject, detectedMods: mods, warnings: info.warnings,
@@ -101,6 +121,22 @@ export async function runUploadWorker(client: PrismaClient = prisma) {
       onCas: info => checkpoint({ processingPhase: "CAS", detectedInfo: info as unknown as Prisma.InputJsonObject, progress }),
     });
     if (!parsed) return true;
+    let scanSummary: MalwareScanSummary | null = null;
+    const finalWarnings = [...parsed.warnings];
+    if (scanner) {
+      await checkpoint({ processingPhase: "SCANNING", progress: Math.max(progress, 95) });
+      const unscannedRemoteFiles = "recipeStatistics" in parsed && parsed.recipeStatistics ? parsed.recipeStatistics.remoteFiles : 0;
+      scanSummary = await scanner.finalize(unscannedRemoteFiles);
+      capturedScanSummary = scanSummary;
+      if (scanSummary.verdict === "BLOCK") {
+        const blockedFindings = scanSummary.findings.filter(f => !f.allowlisted && f.severity === "BLOCK");
+        throw new MalwareScanError("blocked", { count: blockedFindings.length, rule: blockedFindings[0]?.ruleName ?? "unknown" });
+      }
+      const activeWarnings = scanSummary.findings.filter(f => !f.allowlisted && f.severity === "WARN");
+      if (activeWarnings.length > 0) {
+        finalWarnings.push(diagnosticText("diagnostics.malwareScan.warningsDetected", { count: activeWarnings.length }));
+      }
+    }
     let comparisonStatistics = null;
     if (upload.comparisonDraftId && parsed.statistics) {
       const previousDraft = await comparisonDraft(client, upload.clientId, upload.comparisonDraftId);
@@ -122,12 +158,14 @@ export async function runUploadWorker(client: PrismaClient = prisma) {
       await db.clientUpload.update({ where: { id: upload.id }, data: { status: "READY", progress: 100, leaseUntil: null, leaseToken: null,
         sourceSha256, filesObjectKey: key, filesSha256: stored.sha256, statistics: statistics as unknown as Prisma.InputJsonObject,
         comparisonStatistics: comparisonStatistics ? comparisonStatistics as unknown as Prisma.InputJsonObject : Prisma.JsonNull,
-        detectedMods: parsed.detectedMods, detectedInfo: parsed.detectedInfo as unknown as Prisma.InputJsonObject, processingPhase: "CAS", warnings: parsed.warnings } });
-      await audit(db, actor, "CLIENT_UPLOAD_READY", "ClientUpload", upload.id, scope.client.organizationId, undefined, { packageFormatVersion: upload.packageFormatVersion, fileCount: recipe?.files.length ?? parsed.files.length, sourceSha256 });
+        detectedMods: parsed.detectedMods, detectedInfo: parsed.detectedInfo as unknown as Prisma.InputJsonObject, processingPhase: scanner ? "SCANNING" : "CAS", warnings: finalWarnings,
+        scanSummary: scanSummary ? (scanSummary as unknown as Prisma.InputJsonObject) : Prisma.JsonNull } });
+      await audit(db, actor, "CLIENT_UPLOAD_READY", "ClientUpload", upload.id, scope.client.organizationId, undefined, { packageFormatVersion: upload.packageFormatVersion, fileCount: recipe?.files.length ?? parsed.files.length, sourceSha256, ...(scanSummary ? { scanVerdict: scanSummary.verdict, rulesetDigest: scanSummary.rulesetDigest } : { scanSkippedMode: execMode }) });
     }, client);
   } catch (error) {
     const message = error instanceof AppError ? serializeError(error) : diagnosticText("diagnostics.clientWorker.zipParsingStorageOrWorkerProcessingFailedCheckThePack");
-    await client.clientUpload.updateMany({ where: owner, data: { status: "FAILED", error: message, leaseUntil: null, leaseToken: null } });
+    await client.clientUpload.updateMany({ where: owner, data: { status: "FAILED", error: message, leaseUntil: null, leaseToken: null,
+      ...(capturedScanSummary ? { scanSummary: capturedScanSummary as unknown as Prisma.InputJsonObject } : {}) } });
     console.error("MUA client processing failed", { uploadId: upload.id, name: error instanceof Error ? error.name : "Error", message: error instanceof Error ? error.message : "unknown" });
   } finally {
     clearInterval(renew); clearTimeout(deadline);

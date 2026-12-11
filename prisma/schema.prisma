@@ -307,6 +307,9 @@ model ClientDraft {
   reviewedRevision        Int?
   reviewedAt              DateTime?      @db.Timestamptz(6)
   reviewNote              String?
+  securityWarningsAcknowledged     Boolean   @default(false)
+  securityWarningsAcknowledgedById String?   @db.Uuid
+  securityWarningsAcknowledgedAt   DateTime? @db.Timestamptz(6)
   archivedAt              DateTime?      @db.Timestamptz(6)
   createdAt               DateTime       @default(now()) @db.Timestamptz(6)
   updatedAt               DateTime       @updatedAt @db.Timestamptz(6)
@@ -409,6 +412,7 @@ model ClientUpload {
   detectedInfo            Json?
   selectedInstanceId      String?
   warnings                String[]      @default([])
+  scanSummary             Json?
   draftId                 String?       @unique @db.Uuid
   expiresAt               DateTime      @db.Timestamptz(6)
   createdAt               DateTime      @default(now()) @db.Timestamptz(6)
@@ -491,6 +495,33 @@ model ExecutionRun {
 
   @@index([startedAt, id])
   @@index([workerId, state])
+}
+
+model CasMalwareScan {
+  sha256            String   @db.Char(64)
+  rulesetDigest     String   @db.Char(64)
+  verdict           String
+  jarInspectionMode String   @default("NOT_ARCHIVE")
+  findings          Json     @default("[]")
+  scannerVersion    String
+  scannedAt         DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([sha256, rulesetDigest])
+  @@index([rulesetDigest, scannedAt])
+}
+
+model MalwareScanAllowlist {
+  id           String    @id @default(uuid()) @db.Uuid
+  sha256       String    @unique @db.Char(64)
+  fileNameHint String?
+  ruleNames    String[]  @default([])
+  reason       String
+  createdById  String    @db.Uuid
+  createdAt    DateTime  @default(now()) @db.Timestamptz(6)
+  revokedAt    DateTime? @db.Timestamptz(6)
+  revokedById  String?   @db.Uuid
+
+  @@index([revokedAt, createdAt])
 }
 
 model ServerPublication {

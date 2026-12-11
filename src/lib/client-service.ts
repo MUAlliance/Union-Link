@@ -29,6 +29,7 @@ import { enabledPackageFormats } from "./package-format-settings";
 import { clientSummary, securityFunction, uploadOptions, releaseDetails } from "./database-security";
 import { maxUploadSizeMb } from "./upload-size-settings";
 import { UPLOAD_MB, MAX_UPLOAD_SIZE_MB } from "./upload-size-policy";
+import { hasUnacknowledgedSecurityWarnings, malwareScanSummarySchema, type MalwareScanSummary } from "./malware-scan-contract";
 
 export const PART_SIZE = 64 * 1024 * 1024;
 // Preserve the published JSON Schema pattern: the generator otherwise appends
@@ -45,6 +46,7 @@ export function uploadView(upload: Awaited<ReturnType<typeof findUpload>>): Uplo
     status: upload.status, progress: upload.progress, error: upload.error, draftId: upload.draftId,
     statistics: upload.packageFormatVersion === 1 ? upload.statistics as UpdateStatistics | null : null,
     recipeStatistics: upload.packageFormatVersion === 2 ? upload.statistics as RecipeImportStatistics | null : null, detectedMods: upload.detectedMods, warnings: upload.warnings,
+    scanSummary: (upload.scanSummary as MalwareScanSummary | null) ?? null,
     comparisonDraftId: upload.comparisonDraftId, comparisonStatistics: upload.comparisonStatistics as UpdateStatistics | null,
     processingPhase: upload.processingPhase as UploadPhase | null, detectedInfo: upload.detectedInfo as ClientInspection | null, selectedInstanceId: upload.selectedInstanceId,
     baseReleaseId: upload.baseReleaseId, basePublicationRevision: upload.basePublicationRevision, createdAt: upload.createdAt.toISOString() });
@@ -209,7 +211,7 @@ export async function submitUpload(db: Db, actor: Actor, id: string, raw: unknow
   return { draftId };
 }
 export async function reviewClient(db: Db, actor: Actor, clientId: string, draftId: string, raw: unknown) {
-  const data = parse(z.object({ decision: z.enum(["approve", "reject"]), note: z.string().max(5000), contentRevision: z.number().int().positive(), packageRevision: z.number().int().positive() }).strict(), raw);
+  const data = parse(z.object({ decision: z.enum(["approve", "reject"]), note: z.string().max(5000), contentRevision: z.number().int().positive(), packageRevision: z.number().int().positive(), acknowledgeSecurityWarnings: z.boolean().optional() }).strict(), raw);
   const scope = await requireClient(db, actor, clientId, "DRAFT_REVIEW", true);
   invariant(data.decision !== "reject" || data.note.trim().length > 0, 400, diagnosticText("diagnostics.clientService.provideAReviewNoteWhenRejectingAVersion"));
   const draft = await db.clientDraft.findUnique({ where: { id: draftId }, include: { upload: true } });
@@ -219,10 +221,17 @@ export async function reviewClient(db: Db, actor: Actor, clientId: string, draft
   assertBaseline(draft.upload, ({ releaseId: scope.client.currentReleaseId, revision: scope.client.revision }));
   invariant(draft.candidateManifestKey && draft.candidateManifestSha256, 409, diagnosticText("diagnostics.clientService.theVersionManifestIsMissing"));
   const bytes = await readObject(draft.candidateManifestKey); invariant(digest(bytes) === draft.candidateManifestSha256, 422, diagnosticText("diagnostics.clientService.theReviewManifestFailedValidation"));
+  const parsedScan = draft.upload.scanSummary ? malwareScanSummarySchema.safeParse(draft.upload.scanSummary) : null;
+  const requiresSecurityAck = data.decision === "approve" && hasUnacknowledgedSecurityWarnings(parsedScan?.success ? parsedScan.data : null);
+  if (requiresSecurityAck) {
+    invariant(data.acknowledgeSecurityWarnings === true, 409, diagnosticText("diagnostics.malwareScan.acknowledgeWarningsRequired"));
+  }
   if (data.decision === "approve") assertDistributableFiles(draft.packageFormatVersion === 2 ? (await recipeDraftTarget(db, draft)).files : (JSON.parse(bytes.toString("utf8")) as ReleaseManifest).files);
+  const now = new Date();
   await db.clientDraft.update({ where: { id: draftId }, data: { status: data.decision === "approve" ? "APPROVED" : "REJECTED",
-    reviewedById: actor.id, reviewedRevision: draft.contentRevision, reviewedPackageRevision: draft.packageRevision, reviewedAt: new Date(), reviewNote: data.note } });
-  await audit(db, actor, data.decision === "approve" ? "CLIENT_APPROVE" : "CLIENT_REJECT", "ClientDraft", draftId, scope.client.organizationId, undefined, { contentRevision: draft.contentRevision, packageRevision: draft.packageRevision, note: data.note });
+    reviewedById: actor.id, reviewedRevision: draft.contentRevision, reviewedPackageRevision: draft.packageRevision, reviewedAt: now, reviewNote: data.note,
+    ...(requiresSecurityAck ? { securityWarningsAcknowledged: true, securityWarningsAcknowledgedById: actor.id, securityWarningsAcknowledgedAt: now } : {}) } });
+  await audit(db, actor, data.decision === "approve" ? "CLIENT_APPROVE" : "CLIENT_REJECT", "ClientDraft", draftId, scope.client.organizationId, undefined, { contentRevision: draft.contentRevision, packageRevision: draft.packageRevision, note: data.note, ...(requiresSecurityAck ? { securityWarningsAcknowledged: true } : {}) });
   return { ok: true };
 }
 export async function publishClient(db: Db, actor: Actor, clientId: string, draftId: string, raw: unknown) {
@@ -292,7 +301,7 @@ export async function clientList(db: Db, actor: Actor) {
     try { scope = await clientScope(db, actor, client.id); } catch (error) { if (error instanceof AppError && error.status === 404) continue; throw error; }
     if (!scope.permissions.includes("DRAFT_READ") && !scope.permissions.includes("RELEASE_READ")) continue;
     const drafts = scope.permissions.includes("DRAFT_READ") ? await db.clientDraft.findMany({ where: { clientId: client.id }, orderBy: { createdAt: "desc" },
-      select: { id: true, packageFormatVersion: true, versionLabel: true, versionSequence: true, replacesDraftId: true, archiveReason: true, supersededByDraftId: true, name: true, description: true, changelog: true, summary: true, candidateMetadata: true, reviewNote: true, status: true, contentRevision: true, packageRevision: true, archivedAt: true, createdAt: true, upload: { select: { id: true, statistics: true, comparisonStatistics: true } }, packageBuilds: { where: { required: true }, orderBy: { platform: "asc" }, select: { platform: true, status: true, phase: true, progress: true, error: true, artifacts: true } } } }) : [];
+      select: { id: true, packageFormatVersion: true, versionLabel: true, versionSequence: true, replacesDraftId: true, archiveReason: true, supersededByDraftId: true, name: true, description: true, changelog: true, summary: true, candidateMetadata: true, reviewNote: true, securityWarningsAcknowledged: true, status: true, contentRevision: true, packageRevision: true, archivedAt: true, createdAt: true, upload: { select: { id: true, statistics: true, comparisonStatistics: true, scanSummary: true } }, packageBuilds: { where: { required: true }, orderBy: { platform: "asc" }, select: { platform: true, status: true, phase: true, progress: true, error: true, artifacts: true } } } }) : [];
     const releases = scope.permissions.includes("RELEASE_READ") ? await db.clientRelease.findMany({ where: { clientId: client.id }, orderBy: { publishedAt: "desc" },
       select: { id: true, packageFormatVersion: true, versionLabel: true, name: true, description: true, changelog: true, summary: true, environmentSnapshot: true, publishedAt: true, archivedAt: true } }) : [];
     const releaseRows = await Promise.all(releases.map(async release => ({ ...release, sourceDraft: await releaseDetails(db, release.id) })));

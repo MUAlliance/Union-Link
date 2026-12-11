@@ -49,6 +49,7 @@
     "test:union": "node --conditions=react-server --import tsx --test tests/union-access.test.ts tests/launcher-game.test.ts tests/yggdrasil-api.test.ts tests/launcher-game-identity.test.ts",
     "test:launcher-auth": "node --conditions=react-server --import tsx --test tests/launcher-game.test.ts tests/yggdrasil-api.test.ts tests/launcher-game-identity.test.ts tests/renatus-game-identity.test.ts",
     "test:security": "node --conditions=react-server --import tsx --test tests/login-policy.test.ts tests/password-login.test.ts tests/upload-signatures.test.ts tests/pack-file-policy.test.ts tests/dependency-security.test.ts",
+    "test:malware-scan": "node --conditions=react-server --import tsx --test tests/malware-scan.test.ts",
     "test:api-diagnostics": "node --conditions=react-server --import tsx --test tests/api-diagnostics.test.ts",
     "test:execution": "node --conditions=react-server --import tsx --test tests/execution.test.ts tests/forge.test.ts tests/execution-bare.test.ts",
     "sandbox:check": "node --conditions=react-server --import tsx scripts/execution-admin.ts check",

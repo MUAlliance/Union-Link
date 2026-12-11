@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Union Link API",
-    "version": "6.3.0",
+    "version": "6.4.0",
     "description": "The complete panel reference includes Launcher, client automation, administration and authentication. Documentation access grants no business permissions. Each request still checks scope, RBAC, revisions and lifecycle. Follow upload, review, build and publication stages using actual progress."
   },
   "servers": [
@@ -2415,6 +2415,9 @@
                     "null"
                   ]
                 },
+                "securityWarningsAcknowledged": {
+                  "type": "boolean"
+                },
                 "status": {
                   "type": "string",
                   "enum": [
@@ -2619,6 +2622,201 @@
                         "casReusePercent",
                         "fileCount",
                         "sourceSize"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "scanSummary": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "schemaVersion": {
+                          "type": "number",
+                          "enum": [
+                            1
+                          ]
+                        },
+                        "verdict": {
+                          "type": "string",
+                          "enum": [
+                            "CLEAN",
+                            "WARN",
+                            "BLOCK"
+                          ]
+                        },
+                        "mode": {
+                          "type": "string",
+                          "enum": [
+                            "DOCKER_GVISOR",
+                            "BARE"
+                          ]
+                        },
+                        "scannerVersion": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128
+                        },
+                        "rulesetDigest": {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{64}$"
+                        },
+                        "rulesetFiles": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "scannedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "coverage": {
+                          "type": "object",
+                          "properties": {
+                            "totalLocalFiles": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "scannedLocalFiles": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "cachedFiles": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "allowlistedFiles": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "skippedMediaFiles": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "totalJars": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "sampledJars": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "extractedJarEntries": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "extractedJarBytes": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "samplingCapped": {
+                              "type": "boolean"
+                            },
+                            "unscannedRemoteFiles": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          },
+                          "required": [
+                            "totalLocalFiles",
+                            "scannedLocalFiles",
+                            "cachedFiles",
+                            "allowlistedFiles",
+                            "skippedMediaFiles",
+                            "totalJars",
+                            "sampledJars",
+                            "extractedJarEntries",
+                            "extractedJarBytes",
+                            "samplingCapped",
+                            "unscannedRemoteFiles"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "findings": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "path": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 1024
+                              },
+                              "entryPath": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "minLength": 1,
+                                "maxLength": 1024,
+                                "default": null
+                              },
+                              "sha256": {
+                                "type": "string",
+                                "pattern": "^[a-f0-9]{64}$"
+                              },
+                              "ruleName": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 256
+                              },
+                              "namespace": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "minLength": 1,
+                                "maxLength": 128,
+                                "default": null
+                              },
+                              "severity": {
+                                "type": "string",
+                                "enum": [
+                                  "WARN",
+                                  "BLOCK"
+                                ]
+                              },
+                              "description": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "maxLength": 500,
+                                "default": null
+                              },
+                              "allowlisted": {
+                                "type": "boolean",
+                                "default": false
+                              },
+                              "allowlistId": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "uuid",
+                                "default": null
+                              }
+                            },
+                            "required": [
+                              "path",
+                              "sha256",
+                              "ruleName",
+                              "severity"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "maxItems": 500
+                        }
+                      },
+                      "required": [
+                        "schemaVersion",
+                        "verdict",
+                        "mode",
+                        "scannerVersion",
+                        "rulesetDigest",
+                        "rulesetFiles",
+                        "scannedAt",
+                        "coverage",
+                        "findings"
                       ],
                       "additionalProperties": false
                     }
@@ -3478,6 +3676,201 @@
                     "additionalProperties": false
                   }
                 },
+                "scanSummary": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "schemaVersion": {
+                      "type": "number",
+                      "enum": [
+                        1
+                      ]
+                    },
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "CLEAN",
+                        "WARN",
+                        "BLOCK"
+                      ]
+                    },
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "DOCKER_GVISOR",
+                        "BARE"
+                      ]
+                    },
+                    "scannerVersion": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "rulesetDigest": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "rulesetFiles": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "scannedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "coverage": {
+                      "type": "object",
+                      "properties": {
+                        "totalLocalFiles": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "scannedLocalFiles": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "cachedFiles": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "allowlistedFiles": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "skippedMediaFiles": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "totalJars": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "sampledJars": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "extractedJarEntries": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "extractedJarBytes": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "samplingCapped": {
+                          "type": "boolean"
+                        },
+                        "unscannedRemoteFiles": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "totalLocalFiles",
+                        "scannedLocalFiles",
+                        "cachedFiles",
+                        "allowlistedFiles",
+                        "skippedMediaFiles",
+                        "totalJars",
+                        "sampledJars",
+                        "extractedJarEntries",
+                        "extractedJarBytes",
+                        "samplingCapped",
+                        "unscannedRemoteFiles"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "findings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 1024
+                          },
+                          "entryPath": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "minLength": 1,
+                            "maxLength": 1024,
+                            "default": null
+                          },
+                          "sha256": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{64}$"
+                          },
+                          "ruleName": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 256
+                          },
+                          "namespace": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "minLength": 1,
+                            "maxLength": 128,
+                            "default": null
+                          },
+                          "severity": {
+                            "type": "string",
+                            "enum": [
+                              "WARN",
+                              "BLOCK"
+                            ]
+                          },
+                          "description": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 500,
+                            "default": null
+                          },
+                          "allowlisted": {
+                            "type": "boolean",
+                            "default": false
+                          },
+                          "allowlistId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uuid",
+                            "default": null
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "sha256",
+                          "ruleName",
+                          "severity"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 500
+                    }
+                  },
+                  "required": [
+                    "schemaVersion",
+                    "verdict",
+                    "mode",
+                    "scannerVersion",
+                    "rulesetDigest",
+                    "rulesetFiles",
+                    "scannedAt",
+                    "coverage",
+                    "findings"
+                  ],
+                  "additionalProperties": false
+                },
                 "comparisonDraftId": {
                   "type": [
                     "string",
@@ -3556,6 +3949,7 @@
                         "INSPECTING",
                         "SELECT_INSTANCE",
                         "DOWNLOADING",
+                        "SCANNING",
                         "CAS"
                       ]
                     },
@@ -4358,6 +4752,201 @@
               "additionalProperties": false
             }
           },
+          "scanSummary": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "schemaVersion": {
+                "type": "number",
+                "enum": [
+                  1
+                ]
+              },
+              "verdict": {
+                "type": "string",
+                "enum": [
+                  "CLEAN",
+                  "WARN",
+                  "BLOCK"
+                ]
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "DOCKER_GVISOR",
+                  "BARE"
+                ]
+              },
+              "scannerVersion": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "rulesetDigest": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "rulesetFiles": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "scannedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "coverage": {
+                "type": "object",
+                "properties": {
+                  "totalLocalFiles": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "scannedLocalFiles": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "cachedFiles": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "allowlistedFiles": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "skippedMediaFiles": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "totalJars": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "sampledJars": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "extractedJarEntries": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "extractedJarBytes": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "samplingCapped": {
+                    "type": "boolean"
+                  },
+                  "unscannedRemoteFiles": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "totalLocalFiles",
+                  "scannedLocalFiles",
+                  "cachedFiles",
+                  "allowlistedFiles",
+                  "skippedMediaFiles",
+                  "totalJars",
+                  "sampledJars",
+                  "extractedJarEntries",
+                  "extractedJarBytes",
+                  "samplingCapped",
+                  "unscannedRemoteFiles"
+                ],
+                "additionalProperties": false
+              },
+              "findings": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1024
+                    },
+                    "entryPath": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "maxLength": 1024,
+                      "default": null
+                    },
+                    "sha256": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "ruleName": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    },
+                    "namespace": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "maxLength": 128,
+                      "default": null
+                    },
+                    "severity": {
+                      "type": "string",
+                      "enum": [
+                        "WARN",
+                        "BLOCK"
+                      ]
+                    },
+                    "description": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 500,
+                      "default": null
+                    },
+                    "allowlisted": {
+                      "type": "boolean",
+                      "default": false
+                    },
+                    "allowlistId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid",
+                      "default": null
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "sha256",
+                    "ruleName",
+                    "severity"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 500
+              }
+            },
+            "required": [
+              "schemaVersion",
+              "verdict",
+              "mode",
+              "scannerVersion",
+              "rulesetDigest",
+              "rulesetFiles",
+              "scannedAt",
+              "coverage",
+              "findings"
+            ],
+            "additionalProperties": false
+          },
           "comparisonDraftId": {
             "type": [
               "string",
@@ -4436,6 +5025,7 @@
                   "INSPECTING",
                   "SELECT_INSTANCE",
                   "DOWNLOADING",
+                  "SCANNING",
                   "CAS"
                 ]
               },
@@ -14208,6 +14798,9 @@
                                 "null"
                               ]
                             },
+                            "securityWarningsAcknowledged": {
+                              "type": "boolean"
+                            },
                             "status": {
                               "type": "string",
                               "enum": [
@@ -14412,6 +15005,201 @@
                                     "casReusePercent",
                                     "fileCount",
                                     "sourceSize"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "scanSummary": {
+                                  "type": [
+                                    "object",
+                                    "null"
+                                  ],
+                                  "properties": {
+                                    "schemaVersion": {
+                                      "type": "number",
+                                      "enum": [
+                                        1
+                                      ]
+                                    },
+                                    "verdict": {
+                                      "type": "string",
+                                      "enum": [
+                                        "CLEAN",
+                                        "WARN",
+                                        "BLOCK"
+                                      ]
+                                    },
+                                    "mode": {
+                                      "type": "string",
+                                      "enum": [
+                                        "DOCKER_GVISOR",
+                                        "BARE"
+                                      ]
+                                    },
+                                    "scannerVersion": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 128
+                                    },
+                                    "rulesetDigest": {
+                                      "type": "string",
+                                      "pattern": "^[a-f0-9]{64}$"
+                                    },
+                                    "rulesetFiles": {
+                                      "type": "integer",
+                                      "minimum": 0
+                                    },
+                                    "scannedAt": {
+                                      "type": "string",
+                                      "format": "date-time"
+                                    },
+                                    "coverage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "totalLocalFiles": {
+                                          "type": "integer",
+                                          "minimum": 0
+                                        },
+                                        "scannedLocalFiles": {
+                                          "type": "integer",
+                                          "minimum": 0
+                                        },
+                                        "cachedFiles": {
+                                          "type": "integer",
+                                          "minimum": 0
+                                        },
+                                        "allowlistedFiles": {
+                                          "type": "integer",
+                                          "minimum": 0
+                                        },
+                                        "skippedMediaFiles": {
+                                          "type": "integer",
+                                          "minimum": 0
+                                        },
+                                        "totalJars": {
+                                          "type": "integer",
+                                          "minimum": 0
+                                        },
+                                        "sampledJars": {
+                                          "type": "integer",
+                                          "minimum": 0
+                                        },
+                                        "extractedJarEntries": {
+                                          "type": "integer",
+                                          "minimum": 0
+                                        },
+                                        "extractedJarBytes": {
+                                          "type": "integer",
+                                          "minimum": 0
+                                        },
+                                        "samplingCapped": {
+                                          "type": "boolean"
+                                        },
+                                        "unscannedRemoteFiles": {
+                                          "type": "integer",
+                                          "minimum": 0
+                                        }
+                                      },
+                                      "required": [
+                                        "totalLocalFiles",
+                                        "scannedLocalFiles",
+                                        "cachedFiles",
+                                        "allowlistedFiles",
+                                        "skippedMediaFiles",
+                                        "totalJars",
+                                        "sampledJars",
+                                        "extractedJarEntries",
+                                        "extractedJarBytes",
+                                        "samplingCapped",
+                                        "unscannedRemoteFiles"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "findings": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "path": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 1024
+                                          },
+                                          "entryPath": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ],
+                                            "minLength": 1,
+                                            "maxLength": 1024,
+                                            "default": null
+                                          },
+                                          "sha256": {
+                                            "type": "string",
+                                            "pattern": "^[a-f0-9]{64}$"
+                                          },
+                                          "ruleName": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 256
+                                          },
+                                          "namespace": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ],
+                                            "minLength": 1,
+                                            "maxLength": 128,
+                                            "default": null
+                                          },
+                                          "severity": {
+                                            "type": "string",
+                                            "enum": [
+                                              "WARN",
+                                              "BLOCK"
+                                            ]
+                                          },
+                                          "description": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ],
+                                            "maxLength": 500,
+                                            "default": null
+                                          },
+                                          "allowlisted": {
+                                            "type": "boolean",
+                                            "default": false
+                                          },
+                                          "allowlistId": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ],
+                                            "format": "uuid",
+                                            "default": null
+                                          }
+                                        },
+                                        "required": [
+                                          "path",
+                                          "sha256",
+                                          "ruleName",
+                                          "severity"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      "maxItems": 500
+                                    }
+                                  },
+                                  "required": [
+                                    "schemaVersion",
+                                    "verdict",
+                                    "mode",
+                                    "scannerVersion",
+                                    "rulesetDigest",
+                                    "rulesetFiles",
+                                    "scannedAt",
+                                    "coverage",
+                                    "findings"
                                   ],
                                   "additionalProperties": false
                                 }
@@ -15271,6 +16059,201 @@
                                 "additionalProperties": false
                               }
                             },
+                            "scanSummary": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "schemaVersion": {
+                                  "type": "number",
+                                  "enum": [
+                                    1
+                                  ]
+                                },
+                                "verdict": {
+                                  "type": "string",
+                                  "enum": [
+                                    "CLEAN",
+                                    "WARN",
+                                    "BLOCK"
+                                  ]
+                                },
+                                "mode": {
+                                  "type": "string",
+                                  "enum": [
+                                    "DOCKER_GVISOR",
+                                    "BARE"
+                                  ]
+                                },
+                                "scannerVersion": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 128
+                                },
+                                "rulesetDigest": {
+                                  "type": "string",
+                                  "pattern": "^[a-f0-9]{64}$"
+                                },
+                                "rulesetFiles": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "scannedAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                "coverage": {
+                                  "type": "object",
+                                  "properties": {
+                                    "totalLocalFiles": {
+                                      "type": "integer",
+                                      "minimum": 0
+                                    },
+                                    "scannedLocalFiles": {
+                                      "type": "integer",
+                                      "minimum": 0
+                                    },
+                                    "cachedFiles": {
+                                      "type": "integer",
+                                      "minimum": 0
+                                    },
+                                    "allowlistedFiles": {
+                                      "type": "integer",
+                                      "minimum": 0
+                                    },
+                                    "skippedMediaFiles": {
+                                      "type": "integer",
+                                      "minimum": 0
+                                    },
+                                    "totalJars": {
+                                      "type": "integer",
+                                      "minimum": 0
+                                    },
+                                    "sampledJars": {
+                                      "type": "integer",
+                                      "minimum": 0
+                                    },
+                                    "extractedJarEntries": {
+                                      "type": "integer",
+                                      "minimum": 0
+                                    },
+                                    "extractedJarBytes": {
+                                      "type": "integer",
+                                      "minimum": 0
+                                    },
+                                    "samplingCapped": {
+                                      "type": "boolean"
+                                    },
+                                    "unscannedRemoteFiles": {
+                                      "type": "integer",
+                                      "minimum": 0
+                                    }
+                                  },
+                                  "required": [
+                                    "totalLocalFiles",
+                                    "scannedLocalFiles",
+                                    "cachedFiles",
+                                    "allowlistedFiles",
+                                    "skippedMediaFiles",
+                                    "totalJars",
+                                    "sampledJars",
+                                    "extractedJarEntries",
+                                    "extractedJarBytes",
+                                    "samplingCapped",
+                                    "unscannedRemoteFiles"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "findings": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "path": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 1024
+                                      },
+                                      "entryPath": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ],
+                                        "minLength": 1,
+                                        "maxLength": 1024,
+                                        "default": null
+                                      },
+                                      "sha256": {
+                                        "type": "string",
+                                        "pattern": "^[a-f0-9]{64}$"
+                                      },
+                                      "ruleName": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 256
+                                      },
+                                      "namespace": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ],
+                                        "minLength": 1,
+                                        "maxLength": 128,
+                                        "default": null
+                                      },
+                                      "severity": {
+                                        "type": "string",
+                                        "enum": [
+                                          "WARN",
+                                          "BLOCK"
+                                        ]
+                                      },
+                                      "description": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ],
+                                        "maxLength": 500,
+                                        "default": null
+                                      },
+                                      "allowlisted": {
+                                        "type": "boolean",
+                                        "default": false
+                                      },
+                                      "allowlistId": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ],
+                                        "format": "uuid",
+                                        "default": null
+                                      }
+                                    },
+                                    "required": [
+                                      "path",
+                                      "sha256",
+                                      "ruleName",
+                                      "severity"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "maxItems": 500
+                                }
+                              },
+                              "required": [
+                                "schemaVersion",
+                                "verdict",
+                                "mode",
+                                "scannerVersion",
+                                "rulesetDigest",
+                                "rulesetFiles",
+                                "scannedAt",
+                                "coverage",
+                                "findings"
+                              ],
+                              "additionalProperties": false
+                            },
                             "comparisonDraftId": {
                               "type": [
                                 "string",
@@ -15349,6 +16332,7 @@
                                     "INSPECTING",
                                     "SELECT_INSTANCE",
                                     "DOWNLOADING",
+                                    "SCANNING",
                                     "CAS"
                                   ]
                                 },
@@ -21627,6 +22611,9 @@
                   "packageRevision": {
                     "type": "integer",
                     "exclusiveMinimum": 0
+                  },
+                  "acknowledgeSecurityWarnings": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -25753,6 +26740,53 @@
                                   "version"
                                 ],
                                 "additionalProperties": false
+                              },
+                              "malwareScanner": {
+                                "type": "object",
+                                "properties": {
+                                  "available": {
+                                    "type": "boolean"
+                                  },
+                                  "mode": {
+                                    "type": "string",
+                                    "enum": [
+                                      "DOCKER_GVISOR",
+                                      "BARE"
+                                    ]
+                                  },
+                                  "yrVersion": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "rulesetDigest": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "pattern": "^[a-f0-9]{64}$"
+                                  },
+                                  "rulesetFiles": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "reason": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "available",
+                                  "mode",
+                                  "yrVersion",
+                                  "rulesetDigest",
+                                  "rulesetFiles",
+                                  "reason"
+                                ],
+                                "additionalProperties": false
                               }
                             },
                             "required": [
@@ -26181,6 +27215,53 @@
                                 "required": [
                                   "ready",
                                   "version"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "malwareScanner": {
+                                "type": "object",
+                                "properties": {
+                                  "available": {
+                                    "type": "boolean"
+                                  },
+                                  "mode": {
+                                    "type": "string",
+                                    "enum": [
+                                      "DOCKER_GVISOR",
+                                      "BARE"
+                                    ]
+                                  },
+                                  "yrVersion": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "rulesetDigest": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "pattern": "^[a-f0-9]{64}$"
+                                  },
+                                  "rulesetFiles": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "reason": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "available",
+                                  "mode",
+                                  "yrVersion",
+                                  "rulesetDigest",
+                                  "rulesetFiles",
+                                  "reason"
                                 ],
                                 "additionalProperties": false
                               }
@@ -26673,6 +27754,1027 @@
                   "required": [
                     "runs",
                     "limit"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "HTTP 400: parameter, session, permission, resource-state or infrastructure error.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "HTTP 401: parameter, session, permission, resource-state or infrastructure error.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "HTTP 403: parameter, session, permission, resource-state or infrastructure error.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "HTTP 404: parameter, session, permission, resource-state or infrastructure error.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "HTTP 409: parameter, session, permission, resource-state or infrastructure error.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "HTTP 413: parameter, session, permission, resource-state or infrastructure error.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "HTTP 415: parameter, session, permission, resource-state or infrastructure error.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "HTTP 422: parameter, session, permission, resource-state or infrastructure error.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "HTTP 429: parameter, session, permission, resource-state or infrastructure error.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "HTTP 500: parameter, session, permission, resource-state or infrastructure error.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HTTP 503: parameter, session, permission, resource-state or infrastructure error.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/security/scan-allowlist": {
+      "get": {
+        "operationId": "listMalwareAllowlist",
+        "tags": [
+          "Administration"
+        ],
+        "summary": "Read security scan allowlist and scanner health as a super administrator",
+        "description": "Returns SHA-256 false-positive allowlist entries and the latest Worker-reported YARA-X scanner health status. Requires a super administrator Cookie session.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-permissions": [],
+        "x-superadmin-only": true,
+        "responses": {
+          "200": {
+            "description": "Success; field visibility remains subject to current RBAC and resource state.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "sha256": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{64}$"
+                          },
+                          "fileNameHint": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "ruleNames": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "reason": {
+                            "type": "string"
+                          },
+                          "createdById": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "revokedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "revokedById": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uuid"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "sha256",
+                          "fileNameHint",
+                          "ruleNames",
+                          "reason",
+                          "createdById",
+                          "createdAt",
+                          "revokedAt",
+                          "revokedById"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "scanner": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "available": {
+                          "type": "boolean"
+                        },
+                        "mode": {
+                          "type": "string",
+                          "enum": [
+                            "DOCKER_GVISOR",
+                            "BARE"
+                          ]
+                        },
+                        "yrVersion": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "rulesetDigest": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "pattern": "^[a-f0-9]{64}$"
+                        },
+                        "rulesetFiles": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "reason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "available",
+                        "mode",
+                        "yrVersion",
+                        "rulesetDigest",
+                        "rulesetFiles",
+                        "reason"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "scanner"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "HTTP 400: parameter, session, permission, resource-state or infrastructure error.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "HTTP 401: parameter, session, permission, resource-state or infrastructure error.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "HTTP 403: parameter, session, permission, resource-state or infrastructure error.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "HTTP 404: parameter, session, permission, resource-state or infrastructure error.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "HTTP 409: parameter, session, permission, resource-state or infrastructure error.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "HTTP 413: parameter, session, permission, resource-state or infrastructure error.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "HTTP 415: parameter, session, permission, resource-state or infrastructure error.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "HTTP 422: parameter, session, permission, resource-state or infrastructure error.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "HTTP 429: parameter, session, permission, resource-state or infrastructure error.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "HTTP 500: parameter, session, permission, resource-state or infrastructure error.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HTTP 503: parameter, session, permission, resource-state or infrastructure error.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createMalwareAllowlist",
+        "tags": [
+          "Administration"
+        ],
+        "summary": "Add a SHA-256 security scan allowlist entry",
+        "description": "Registers an exact 64-character SHA-256 false-positive allowlist entry with a required audit reason and optional rule scoping. Requires a super administrator Cookie session and same-origin protection.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-permissions": [],
+        "x-superadmin-only": true,
+        "x-request-body-max-bytes": 32768,
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The current site's complete origin, sent automatically by browsers."
+            },
+            "required": true,
+            "description": "The current site's complete origin, sent automatically by browsers.",
+            "name": "Origin",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "fileNameHint": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 255
+                  },
+                  "ruleNames": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    },
+                    "maxItems": 50
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "sha256",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success; field visibility remains subject to current RBAC and resource state.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "sha256": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "fileNameHint": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "ruleNames": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "reason": {
+                      "type": "string"
+                    },
+                    "createdById": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "revokedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "revokedById": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "sha256",
+                    "fileNameHint",
+                    "ruleNames",
+                    "reason",
+                    "createdById",
+                    "createdAt",
+                    "revokedAt",
+                    "revokedById"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "HTTP 400: parameter, session, permission, resource-state or infrastructure error.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "HTTP 401: parameter, session, permission, resource-state or infrastructure error.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "HTTP 403: parameter, session, permission, resource-state or infrastructure error.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "HTTP 404: parameter, session, permission, resource-state or infrastructure error.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "HTTP 409: parameter, session, permission, resource-state or infrastructure error.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "HTTP 413: parameter, session, permission, resource-state or infrastructure error.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "HTTP 415: parameter, session, permission, resource-state or infrastructure error.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "HTTP 422: parameter, session, permission, resource-state or infrastructure error.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "HTTP 429: parameter, session, permission, resource-state or infrastructure error.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "HTTP 500: parameter, session, permission, resource-state or infrastructure error.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HTTP 503: parameter, session, permission, resource-state or infrastructure error.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/security/scan-allowlist/{id}": {
+      "delete": {
+        "operationId": "revokeMalwareAllowlist",
+        "tags": [
+          "Administration"
+        ],
+        "summary": "Revoke a security scan allowlist entry",
+        "description": "Soft-revokes an active SHA-256 allowlist entry and records an audit event. Requires a super administrator Cookie session and same-origin protection.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-permissions": [],
+        "x-superadmin-only": true,
+        "x-request-body-max-bytes": 32768,
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "The current site's complete origin, sent automatically by browsers."
+            },
+            "required": true,
+            "description": "The current site's complete origin, sent automatically by browsers.",
+            "name": "Origin",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success; field visibility remains subject to current RBAC and resource state.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "sha256": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "fileNameHint": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "ruleNames": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "reason": {
+                      "type": "string"
+                    },
+                    "createdById": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "revokedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "revokedById": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "sha256",
+                    "fileNameHint",
+                    "ruleNames",
+                    "reason",
+                    "createdById",
+                    "createdAt",
+                    "revokedAt",
+                    "revokedById"
                   ],
                   "additionalProperties": false
                 }

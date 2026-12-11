@@ -32,7 +32,7 @@ export const CompleteUpload = z.object({ parts: z.array(z.object({ partNumber: z
 export const SelectInstance = z.object({ instanceId: z.string().min(1).max(100) }).strict();
 
 // src/lib/client-service.ts:reviewClient
-export const ReviewDraft = z.object({ decision: z.enum(["approve", "reject"]), note: z.string().max(5000), contentRevision: z.number().int().positive(), packageRevision: z.number().int().positive() }).strict();
+export const ReviewDraft = z.object({ decision: z.enum(["approve", "reject"]), note: z.string().max(5000), contentRevision: z.number().int().positive(), packageRevision: z.number().int().positive(), acknowledgeSecurityWarnings: z.boolean().optional() }).strict();
 
 // src/lib/client-service.ts:publishClient
 export const PublishDraft = z.object({ activate: z.boolean(),

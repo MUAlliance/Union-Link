@@ -5,6 +5,7 @@ import { rolePermissions } from "../roles";
 import { clientMetadataSchema } from "../client-contract";
 import { packageArtifactsSchema } from "../package-contract";
 import { mottoMetadataSchema } from "../server-motto-contract";
+import { malwareScanSummarySchema } from "../malware-scan-contract";
 import { statistics } from "./schemas";
 import { diagnosticSchema } from "../diagnostics";
 
@@ -35,8 +36,8 @@ export const inspection = detectedRuntime.extend({ schemaVersion: z.literal(1), 
 export const upload = z.object({ id: uuid, clientId: uuid, fileName: z.string(), size: integer, partSize: integer,
   packageFormatVersion: z.union([z.literal(1), z.literal(2)]), status: z.nativeEnum(UploadStatus), progress: integer,
   error: nullableDiagnostic, draftId: uuid.nullable(), statistics: statistics.nullable(), recipeStatistics: recipeStatistics.nullable(),
-  detectedMods: z.array(z.string()), warnings: z.array(diagnosticText), comparisonDraftId: uuid.nullable(), comparisonStatistics: statistics.nullable(),
-  processingPhase: z.union([z.enum(["FETCHING", "INSPECTING", "SELECT_INSTANCE", "DOWNLOADING", "CAS"]), z.null()]), detectedInfo: inspection.nullable(),
+  detectedMods: z.array(z.string()), warnings: z.array(diagnosticText), scanSummary: malwareScanSummarySchema.nullable().optional(), comparisonDraftId: uuid.nullable(), comparisonStatistics: statistics.nullable(),
+  processingPhase: z.union([z.enum(["FETCHING", "INSPECTING", "SELECT_INSTANCE", "DOWNLOADING", "SCANNING", "CAS"]), z.null()]), detectedInfo: inspection.nullable(),
   selectedInstanceId: nullableText, baseReleaseId: uuid.nullable(), basePublicationRevision: integer, createdAt: date }).strict();
 export const buildProgress = z.object({ platform: z.string(), status: z.enum(["QUEUED", "PROCESSING", "PREPARED", "READY", "FAILED"]),
   phase: diagnosticText, progress: integer, error: nullableDiagnostic, artifacts: packageArtifactsSchema.nullable() }).strict();
@@ -48,8 +49,8 @@ export const releaseSource = z.object({ packageRevision: integer,
 const versionShape = { id: uuid, versionLabel: nullableText, name: nullableText, description: nullableText, changelog: z.string(), summary: nullableText, archivedAt: nullableDate };
 export const draft = z.object({ ...versionShape, packageFormatVersion: z.number().int(), versionSequence: integer,
   replacesDraftId: uuid.nullable(), archiveReason: nullableText, supersededByDraftId: uuid.nullable(),
-  candidateMetadata: z.unknown(), reviewNote: nullableText, status: z.nativeEnum(DraftStatus), contentRevision: integer, packageRevision: integer,
-  createdAt: date, upload: z.object({ id: uuid, statistics: importStatistics, comparisonStatistics: statistics.nullable() }).strict().nullable(),
+  candidateMetadata: z.unknown(), reviewNote: nullableText, securityWarningsAcknowledged: z.boolean().optional(), status: z.nativeEnum(DraftStatus), contentRevision: integer, packageRevision: integer,
+  createdAt: date, upload: z.object({ id: uuid, statistics: importStatistics, comparisonStatistics: statistics.nullable(), scanSummary: malwareScanSummarySchema.nullable().optional() }).strict().nullable(),
   packageBuilds: z.array(buildProgress) }).strict();
 export const release = z.object({ ...versionShape, versionLabel: z.string(), name: z.string(), description: z.string(), summary: z.string(),
   packageFormatVersion: z.number().int(), environmentSnapshot: z.unknown(), publishedAt: date,

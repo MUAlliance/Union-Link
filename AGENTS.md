@@ -10,6 +10,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## MUA Launcher 项目约定
 
+- 2026-12-11 整合包 YARA-X 安全扫描：为 v1/v2 整合包上传接入 YARA-X（`yr` CLI）+ 本地社区规则目录／内置 MC 规则 + 受控解压与风险优先抽样 JAR 解压（`SCANNING` 阶段），高危 `BLOCK` 阻断上传，中低危 `WARN` 告警并在审核页强制勾选确认（`acknowledgeSecurityWarnings`），引擎不可用／超时／Zip Bomb 按 Fail-Closed 阻断；v2 远程声明不在服务端下载扫描并在报告中明确区分 `unscannedRemoteFiles`。工作开关由既有 `executionMode` 控制：仅 `DOCKER_GVISOR` 模式下在断网只读 runsc 容器启用 YARA-X，`BARE` 裸机模式默认停用且不介入扫描；Worker 心跳上报 `malwareScanner` 状态。迁移 `202612110001_pack_malware_scan` 新增 `CasMalwareScan` 与 `MalwareScanAllowlist`（超管精确 SHA-256 白名单），共 36 张 FORCE RLS 表；OpenAPI 6.4.0，完整 97／公开 11，不改写历史发布签名。已在本地 WSL2 `Ubuntu-24.04` + gVisor `runsc` 完成实机验收，生产远端尚未部署。见 [整合包安全扫描](docs/pack-malware-scanning.md)。
+
 - 2026-11-10 部署更新：用户指定临时应用版本 `0.3.1b`，已于 18:11 部署远端并重启 Web／Worker；Renatus 迁移已应用，HLJU 自动来源已切为 `RENATUS_SESSION_ONLINE_V1`（修订 2），OpenAPI 6.3.0。备份已在临时数据库验证恢复，原发布目录保留；隔离换票／真实 HTTP 37 项及四角色 FORCE RLS 检查通过，测试 schema 已清理。Renatus 上游已临时关闭新核验接口中心签名要求，线上无效 Token 的 start→exchange 返回预期 401／GAME_TOKEN_INVALID；有效凭据成功换票未验收。此条替代下条的未部署及签名头受阻状态，详情见 [换票文档](docs/launcher-game-token-exchange.md)。
 
 - 2026-11-10 Renatus 换票：新增 `RENATUS_SESSION_ONLINE_V1`，向登记 bsRoot 同源固定 `/api/union/member/session/verify` 只读核验原始游戏 Token／所选角色，以返回的数字 unionUid 复用 CODE:UID，不按账号或会话 GUID 建档；角色、名字及上游到期检查保留。授权组织的自动来源按 ALI 元数据精确 `implementationName=Renatus` 选择协议，adapter 变化递增来源修订，手动来源不自动覆盖。迁移 `202611100001_renatus_session_adapter` 扩展原 adapter 约束和同步函数，无新增表；OpenAPI 6.3.0，完整 94／公开 11。隔离 schema 换票／RLS／真实 HTTP 37 项、OpenAPI 11 项及词典 3 项通过，生产构建通过；未部署本次适配器，真实 skin.hljumc.cn 核验接口仍返回 Union 签名头错误，成功换票未验收。见 [Renatus 适配器](docs/launcher-game-token-exchange.md)。

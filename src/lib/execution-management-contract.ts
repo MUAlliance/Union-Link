@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { malwareScannerStatusSchema } from "./malware-scan-contract";
 export const executionModeSchema = z.enum(["DOCKER_GVISOR", "BARE"]);
 export type ExecutionMode = z.infer<typeof executionModeSchema>;
 export const executionSettingsInput = z.object({ mode: executionModeSchema, revision: z.number().int().nonnegative() }).strict();
@@ -6,6 +7,7 @@ export const executionHostSchema = z.object({ sampledAt: z.string().datetime(), 
   docker: z.object({ installed: z.boolean(), connected: z.boolean(), version: z.string().nullable(), linux: z.boolean() }).strict(),
   gvisor: z.object({ registered: z.boolean(), verified: z.boolean(), imageConfigured: z.boolean(), ready: z.boolean(), reason: z.string().nullable() }).strict(),
   bare: z.object({ ready: z.boolean(), version: z.string().nullable() }).strict(),
+  malwareScanner: malwareScannerStatusSchema.optional(),
 }).strict();
 export type ExecutionHost = z.infer<typeof executionHostSchema>;
 export const executionSettingsSchema = z.object({ mode: executionModeSchema, revision: z.number().int().nonnegative(), dockerAvailable: z.boolean(), bareAvailable: z.boolean(),

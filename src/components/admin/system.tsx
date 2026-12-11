@@ -20,6 +20,7 @@ import { PackageFormatSettingsCard } from "./package-format-settings";
 import { UploadSizeSettingsCard } from "./upload-size-settings";
 import { UnionSyncSettings } from "./union-sync-settings";
 import { ExecutionSettingsCard } from "./execution-settings";
+import { MalwareAllowlistSettingsCard } from "./malware-allowlist-settings";
 export function AuditPage() {
   const { t, formatDate } = useI18n();
   const { state } = useAdmin();
@@ -48,7 +49,7 @@ export function SettingsPage() {
     {state.actor.isSuperAdmin && <DownloadSettingsCards />}
     {state.actor.isSuperAdmin && <div className="grid items-stretch gap-6 xl:grid-cols-2">
       <ExecutionSettingsCard />
-      <Card className="min-w-0"><CardHeader><CardTitle>{t("sandboxManagement.title")}</CardTitle><CardDescription>{t("sandboxManagement.description")}</CardDescription></CardHeader><CardContent><div className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground"><p className="font-medium text-foreground">{t("sandboxManagement.notConnected")}</p><p className="mt-2">{t("sandboxManagement.placeholder")}</p></div></CardContent></Card>
+      <MalwareAllowlistSettingsCard />
     </div>}
     {state.actor.isSuperAdmin && <UnionSyncSettings />}
   </div></>;

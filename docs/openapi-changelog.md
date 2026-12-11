@@ -1,5 +1,9 @@
 # OpenAPI 兼容性记录
 
+## 6.4.0 · 2026-12-11 整合包 YARA-X 安全扫描与误报白名单
+
+为 v1/v2 整合包上传接入基于 YARA-X（`yr` CLI）+ 社区规则包 + 受控解压与风险优先抽样 JAR 解压的静态安全扫描，遵循 `executionMode`（Docker/gVisor 断网只读容器或 Bare 本地 `yr`）与 Fail-Closed 策略。新增三条超管 Cookie＋同源接口：`GET /api/admin/security/scan-allowlist`、`POST /api/admin/security/scan-allowlist`、`DELETE /api/admin/security/scan-allowlist/{id}`；草稿审核 `POST /api/v1/clients/{clientId}/drafts/{draftId}/review` 增加可选字段 `acknowledgeSecurityWarnings`（存在未加白 `WARN` 告警且未确认时返回 `409`，无告警时保持兼容）；上传与草稿响应增加可选只读 `scanSummary`，`processingPhase` 增加 `SCANNING`。迁移 `202612110001_pack_malware_scan` 新增 `CasMalwareScan` 与 `MalwareScanAllowlist`（均启用 FORCE RLS，共 36 张业务表），不改写历史发布签名；公开规范 11 操作不变，完整规范增至 97 操作，建立 6.4.0 基线并保留 6.3.0 基线。仅本地实施，真实 `yr` 生产镜像与远端尚未部署。见 [整合包安全扫描](pack-malware-scanning.md)。
+
 ## 6.3.0 · 2026-11-10 Renatus 只读会话适配器
 
 部署记录：临时应用版本 0.3.1b 于同日 18:11（Asia/Shanghai）部署远端并重启 Web／Worker，迁移、备份恢复验证、37 项隔离换票／真实 HTTP 测试和四角色 FORCE RLS 检查通过。上游已临时关闭新核验接口的中心签名要求；HLJU 自动来源已切换专用适配器，公网无效 Token 换票返回预期 401。以下未部署及签名待确认说明为先前实施阶段状态，有效 Token 成功换票尚未验收。

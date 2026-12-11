@@ -7,7 +7,7 @@
   },
   "executionSettings": {
     "exited": "Exited",
-    "title": "Installer execution", "description": "Choose how future Forge and other installer tasks run. Status is reported by execution workers.",
+    "title": "Security Container", "description": "Choose the runtime environment Union Link uses for high-risk operations. Bare-metal execution does not perform antivirus scanning.",
     "loading": "Loading execution status…", "mode": "Execution mode", "docker": "Docker + gVisor (default)", "bare": "Bare host", "save": "Save execution mode", "saved": "Execution mode saved",
     "dockerUnavailable": "Docker + gVisor is unavailable: no worker has a fresh successful runtime and image check. The option is disabled; the system will not switch to bare host automatically.",
     "bareWarning": "Bare host execution shares the worker account’s filesystem permissions and network. Docker CPU, memory, disk and PID isolation does not apply. Only enable it on a trusted dedicated host.",
@@ -232,9 +232,56 @@
     "acceptedFiles": ".minecraft ZIP / Modrinth mrpack / PCL export ZIP · Maximum {maxMb} MB",
     "processing": {
       "downloading": "Client detected · Downloading pack files {percent}%",
+      "scanning": "Running YARA-X static malware scan {percent}%",
       "validating": "Client detected · Checking files {percent}%",
       "progress": "Processing client {percent}%"
     }
+  },
+  "malwareScan": {
+    "reportTitle": "YARA-X Security Scan Report",
+    "noReport": "No security scan report is available for this upload (historical upload or scan not completed).",
+    "verdictClean": "Clean",
+    "verdictWarn": "Warnings (Review Required)",
+    "verdictBlock": "Blocked",
+    "rulesetDigest": "Ruleset Digest",
+    "scannerMode": "Scan Mode",
+    "scannerVersion": "Scanner Version",
+    "scannedLocal": "Scanned Local Files",
+    "cachedFiles": "CAS Cache Hits",
+    "skippedMedia": "Skipped Media",
+    "sampledJars": "Sampled JARs",
+    "unscannedRemote": "Unscanned v2 Remote Declarations",
+    "samplingCappedNotice": "Controlled extraction budget reached; higher-risk JARs were prioritized for sampling.",
+    "remoteBoundaryNotice": "Note: {count} muapack v2 remote file declaration(s) are downloaded directly by the launcher and are not scanned on the server.",
+    "findingsTitle": "Matched Rules",
+    "noFindings": "No malware or suspicious heuristic rules matched.",
+    "colPath": "File Path",
+    "colRule": "Rule",
+    "colSeverity": "Severity",
+    "colSha256": "SHA-256",
+    "allowlistedBadge": "Allowlisted",
+    "acknowledgeCheckbox": "I have reviewed the YARA-X security scan warnings above and confirm approval",
+    "acknowledgedNote": "Security scan warnings were acknowledged by the reviewer.",
+    "settingsTitle": "YARA-X Security Scanning & Allowlist",
+    "settingsDescription": "Inspect Worker scanner health and manage exact SHA-256 false-positive allowlist entries (superadmin only, audited).",
+    "scannerStatus": "Scanner Status",
+    "scannerReady": "Ready",
+    "scannerDisabledBare": "Disabled (Bare Mode)",
+    "scannerUnavailable": "Unavailable (uploads fail closed)",
+    "scannerUnknown": "No Worker scanner heartbeat reported yet",
+    "addAllowlist": "Add SHA-256 Allowlist Entry",
+    "sha256Label": "File SHA-256 (64 hex chars)",
+    "fileNameHintLabel": "File Name Note (optional)",
+    "ruleNamesLabel": "Scoped Rule Names (optional, one per line; empty allows all rules for this hash)",
+    "reasonLabel": "Reason (required, at least 5 characters)",
+    "saveAllowlist": "Save Allowlist Entry",
+    "allowlistSaved": "Added to security scan allowlist",
+    "revokeAllowlist": "Revoke",
+    "allowlistRevoked": "Allowlist entry revoked",
+    "allowlistEmpty": "No allowlist entries yet",
+    "revokedBadge": "Revoked",
+    "activeBadge": "Active",
+    "allRules": "All rules"
   },
   "clients": {
     "binding": {
@@ -1088,6 +1135,18 @@
         "summary": "Read Launcher provider configuration as a super administrator",
         "description": "OAuth uses an independent five-minute Lax cookie, one-use state and S256 PKCE. Launcher sessions are read-only. Cross-organization changes require authorized administrator Cookie sessions and same-origin protection. IDs and auto-new rules are bound to the approved request revision."
       },
+      "listMalwareAllowlist": {
+        "summary": "Read security scan allowlist and scanner health as a super administrator",
+        "description": "Returns SHA-256 false-positive allowlist entries and the latest Worker-reported YARA-X scanner health status. Requires a super administrator Cookie session."
+      },
+      "createMalwareAllowlist": {
+        "summary": "Add a SHA-256 security scan allowlist entry",
+        "description": "Registers an exact 64-character SHA-256 false-positive allowlist entry with a required audit reason and optional rule scoping. Requires a super administrator Cookie session and same-origin protection."
+      },
+      "revokeMalwareAllowlist": {
+        "summary": "Revoke a security scan allowlist entry",
+        "description": "Soft-revokes an active SHA-256 allowlist entry and records an audit event. Requires a super administrator Cookie session and same-origin protection."
+      },
       "saveLauncherProvider": {
         "summary": "Approve or disable a Launcher authentication provider",
         "description": "Superadmin Cookie and same origin only. Create with a random UUID and revision=0; updates require the current revision. The source must match a directory root or alias; its CODE/root cannot change. The backend discovers authApiRoot from bsRoot using ALI, following individually validated HTTPS redirects and relative or absolute X-Authlib-Injector-API-Location. Without ALI, the final response URL is the API root; paths are never guessed. Enabling or reapproving resolves and saves the endpoint; discovery failure returns 502 without saving changes. Disabling an existing source does not require upstream connectivity. Confirm the actual OAuth UID mapping and credential log redaction, and record version/acceptance evidence. Saving increments the revision and invalidates old source sessions; directory changes require reapproval."
@@ -1465,6 +1524,19 @@
     "packPolicy": {
       "sensitiveFilesBlocked": "Sensitive files prevent publication. Reimport a sanitized source package",
       "filtered": "Filtered {count} sensitive file entries before import"
+    },
+    "malwareScan": {
+      "scannerUnavailable": "The YARA-X security scanner is unavailable; upload was blocked fail-closed.",
+      "scannerConfigurationInvalid": "The YARA-X security scanner configuration is invalid ({field}).",
+      "scanTimedOut": "The YARA-X security scan timed out; upload was blocked.",
+      "malwareDetectedBlocked": "Detected {count} high-severity malware match(es) (first rule: {rule}); upload was blocked.",
+      "archiveSafetyLimitExceeded": "Archive safety validation failed ({reason}); upload was blocked.",
+      "scanExecutionFailed": "YARA-X security scan execution failed; upload was blocked.",
+      "warningsDetected": "YARA-X security scan found {count} warning(s); manual review confirmation is required before approval.",
+      "acknowledgeWarningsRequired": "This draft has unacknowledged YARA-X security scan warnings. Confirm them before approving.",
+      "allowlistEntryAlreadyExists": "An active allowlist entry already exists for this SHA-256.",
+      "allowlistEntryNotFound": "Allowlist entry not found.",
+      "allowlistEntryAlreadyRevoked": "Allowlist entry is already revoked."
     },
     "apiAuth": {
       "thisAccountHasNoAdministrationPermissions": "This account has no administration permissions.",
