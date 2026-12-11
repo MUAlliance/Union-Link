@@ -1,12 +1,12 @@
 import "server-only";
 import type { PrismaClient } from "@/generated/prisma/client";
-import { resolveYggdrasilApi } from "./yggdrasil-api";
+import { launcherAdapterForMetadata, resolveYggdrasilApi } from "./yggdrasil-api";
 import { gameTransport } from "./launcher-game-network";
 import type { SiteReader } from "./union-site-icons";
 import { organizationLauncherAllowed } from "./organization-launcher-policy";
 
 export type OrganizationProviderDiscovery = { code: string; bsRoot: string; authApiRoot: string; organizationId: string | null;
-  organizationRevision: number; siteRevision: number; settingsRevision: number };
+  organizationRevision: number; siteRevision: number; settingsRevision: number; adapter: ReturnType<typeof launcherAdapterForMetadata> };
 export const launcherMetadataReader: SiteReader = async (url, _limit, signal, options) =>
   gameTransport(new URL(url), undefined, signal, options?.followAli ? "ali" : "metadata");
 
@@ -30,7 +30,7 @@ export async function discoverOrganizationProviders(db: PrismaClient, incoming: 
         const result = await resolveYggdrasilApi(task.bsRoot, read, AbortSignal.any([signal, AbortSignal.timeout(8_000)]));
         const metadata = result.metadata as Record<string, unknown>;
         if (typeof metadata.signaturePublickey !== "string" || !metadata.signaturePublickey || !Array.isArray(metadata.skinDomains)) throw Error("INVALID_METADATA");
-        providers.push({ ...task, authApiRoot: result.apiRoot });
+        providers.push({ ...task, authApiRoot: result.apiRoot, adapter: launcherAdapterForMetadata(result.metadata) });
       } catch { failures.add(task.code); }
     }
   }));

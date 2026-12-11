@@ -1,5 +1,7 @@
 # 组织启动器登录授权
 
+2026-11-10 Renatus 补充：新增 `RENATUS_SESSION_ONLINE_V1` 后，授权组织的自动来源在 ALI 元数据 `meta.implementationName` 精确为 `Renatus` 时选择只读会话核验协议；其他来源继续使用传统适配器。adapter 变化会递增来源修订，未变化的同步不失效会话，超管手动来源仍不被覆盖。元数据选择不代替用户身份核验或新增组织授权；迁移及接口契约见 [Renatus 适配器](launcher-game-token-exchange.md#renatus-只读会话适配器2026-11-10)。
+
 2026-11-02 双地址补充：每个 CODE＋登记地址独立授权。YITUEM 的 `https://skin.yitmc.cn` 与 `https://skin.uemcraft.cn` 在组织表格按地址顺序上下显示两个状态，编辑页分别勾选；即使两站 ALI 指向相同 API，也不共用授权。关闭一个地址只递增该来源修订并撤销该来源会话，另一个地址的授权和会话不受影响。既有组织授权作为默认值保留，迁移不更改当前选择；显式地址选择不会被定期同步或新组织默认设置覆盖。
 
 组织 PATCH 新增 `skinSiteAuthorizations` 数组，元素为 `{code,url,enabled}`，须同时提交当前 `launcherLoginRevision`。只接受本组织已登记的地址，重复／错误类型拒绝，未知或过期地址返回 409。数组只更新提交的地址，不影响其他地址。原 `launcherLoginEnabled` 写法仍表示明确设置全部地址，并清除地址覆盖；不能与数组混用。后台 `skinSites` DTO 每个地址新增 `launcherLoginEnabled`，组织级同名字段保留为默认值。迁移 `202611020003_skin_site_launcher_authorization` 在 Organization 保存地址授权覆盖，无新增表，仍 34 张 FORCE RLS 表。OpenAPI 6.1.0，完整 94／公开 11。

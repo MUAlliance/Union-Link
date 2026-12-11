@@ -10,6 +10,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## MUA Launcher 项目约定
 
+- 2026-11-10 部署更新：用户指定临时应用版本 `0.3.1b`，已于 18:11 部署远端并重启 Web／Worker；Renatus 迁移已应用，HLJU 自动来源已切为 `RENATUS_SESSION_ONLINE_V1`（修订 2），OpenAPI 6.3.0。备份已在临时数据库验证恢复，原发布目录保留；隔离换票／真实 HTTP 37 项及四角色 FORCE RLS 检查通过，测试 schema 已清理。Renatus 上游已临时关闭新核验接口中心签名要求，线上无效 Token 的 start→exchange 返回预期 401／GAME_TOKEN_INVALID；有效凭据成功换票未验收。此条替代下条的未部署及签名头受阻状态，详情见 [换票文档](docs/launcher-game-token-exchange.md)。
+
+- 2026-11-10 Renatus 换票：新增 `RENATUS_SESSION_ONLINE_V1`，向登记 bsRoot 同源固定 `/api/union/member/session/verify` 只读核验原始游戏 Token／所选角色，以返回的数字 unionUid 复用 CODE:UID，不按账号或会话 GUID 建档；角色、名字及上游到期检查保留。授权组织的自动来源按 ALI 元数据精确 `implementationName=Renatus` 选择协议，adapter 变化递增来源修订，手动来源不自动覆盖。迁移 `202611100001_renatus_session_adapter` 扩展原 adapter 约束和同步函数，无新增表；OpenAPI 6.3.0，完整 94／公开 11。隔离 schema 换票／RLS／真实 HTTP 37 项、OpenAPI 11 项及词典 3 项通过，生产构建通过；未部署本次适配器，真实 skin.hljumc.cn 核验接口仍返回 Union 签名头错误，成功换票未验收。见 [Renatus 适配器](docs/launcher-game-token-exchange.md)。
+
 - 2026-11-09 主题偏好：主题菜单提供浅色／暗色／自动，未保存偏好时默认暗色，保留已有选择。自动以 `mua-theme=system` 持久化，通过 next-themes 跟随浏览器 prefers-color-scheme 并实时响应系统变化；按所选 theme 而非 resolvedTheme 标记菜单选中项。中英文词典同步，详情见 [界面偏好](docs/interface-preferences.md)。此条替代下方默认白色的旧约定。
 
 - 2026-11-09 服务器登记：移除创建服务器的全局超管前置限制，目标组织 ORG_ADMIN 通过组织范围 ORG_EDIT 可登记本组织既有 MUA ID；普通 SERVER_ADMIN／SERVER_EDITOR（含组织范围）不能创建。前端按钮、组织选项和 POST 均按此检查；停用成员、跨组织及归档组织拒绝。新服务器默认不上架、排序为 0；排序、上架、服务器归档／恢复仍仅超管。迁移 `202611090001_organization_server_registration`／`202611090002_server_registration_readback` 分别增加登记策略及 INSERT RETURNING 的组织范围读取策略，无新增表；OpenAPI 6.2.0，完整 94／公开 11。本地已迁移，核心／RLS 40 项及真实浏览器创建／HTTP 越权测试通过，临时测试 schema 已清理；远端未部署。

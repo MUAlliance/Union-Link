@@ -1,5 +1,32 @@
 # Launcher 游戏令牌换票
 
+## Renatus 只读会话适配器（2026-11-10）
+
+部署更新：2026-11-10 18:11（Asia/Shanghai）已按临时版本 **0.3.1b** 部署远端，应用迁移并重启 Web／Worker。独立发布构建和 37 项换票／数据库／真实 HTTP 测试通过，四运行角色 FORCE RLS 检查通过。Worker 已将有效的 HLJU 自动来源切换为 `RENATUS_SESSION_ONLINE_V1`（修订 2），公网 OpenAPI 为 6.3.0。线上 start→exchange 使用无效测试 Token 返回预期 401／`diagnostics.game.GAME_TOKEN_INVALID`，不签发 Token；有效凭据的成功换票仍待验收。备份位于 `/var/backups/union-link/0.3.1b-20261110T101004Z`，已在临时数据库验证恢复，原发布目录保留。下文“未部署”及签名头错误为较早阶段记录。
+
+同日重测：上游临时关闭此接口的 Union 中心签名认证后，空请求返回 400（缺少 accessToken／有效角色 UUID），无效测试 Token 返回 401 `Invalid access token.`；本地专用适配器通过真实网络正确映射为 401／`diagnostics.game.GAME_TOKEN_INVALID`，不再被签名头检查拦截。5 项专用适配器测试再次通过。本次没有有效游戏 Token，未验证成功响应及真实账号换票；适配器仍未部署线上。下文签名头错误为先前的联调记录。
+
+新增 `RENATUS_SESSION_ONLINE_V1`，与传统 `MUA_YGGC_ONLINE_V1` 独立。手动来源由超管明确选择 adapter；组织授权来源在 ALI 元数据 `meta.implementationName` 精确为 `Renatus` 时选择专用适配器，其他元数据沿用传统适配器。元数据只用于选择协议，不证明用户身份、不新增组织授权，也不覆盖超管手动来源。
+
+专用适配器向**已登记 bsRoot 的同源固定路径** `POST /api/union/member/session/verify` 发送 `{accessToken,selectedProfile}`，不使用 ALI 的另一个域名、不读取 JWT 自报地址、不跟随携带凭据的重定向。沿用公开 DNS 固定、HTTPS、断开代理、10 秒超时、64 KiB 响应限制及凭据脱敏。该接口必须验证原始游戏 Token 的签名、会话版本、撤销、账号可用性和所选角色归属，并以 200 JSON 返回：
+
+```json
+{
+  "accountGuid": "12345678-1234-4234-8234-123456789abc",
+  "unionUid": "12345",
+  "selectedProfile": { "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "name": "PlayerName" },
+  "expiresAt": "2026-11-10T10:00:00Z"
+}
+```
+
+只接受与 Union OAuth 一致的正整数字符串 `unionUid`（最多 20 位、不含前导零），按 `CODE:unionUid` 关联账号；账号／会话 GUID 不充当 Union UID，`accountGuid` 仅校验格式，不保存。规范化并核对返回角色 UUID、可选客户端名字及上游到期时间，保留 90 秒剩余有效期门槛；现有签发到期时间仍为 `min(now+15分钟,expiresAt-30秒)`。不依赖 Renatus JWT 的 Passport 专用声明，不另行调用 refresh、join 或公开 profile 接口来证明归属。
+
+上游 401／403 返回本地 `GAME_TOKEN_INVALID`（401），409 返回 `PROFILE_MISMATCH`（409）；错误／畸形成功响应、包装 JSON、重定向、其他 HTTP 状态及网络故障统一为 `UPSTREAM_UNAVAILABLE`（502），不透传上游正文。没有失败后降级到传统适配器的路径。接口须允许所选游戏 Token 的只读核验；本站未配置 Union 中心签名密钥，当前实测若返回 `Union signature headers are invalid.`，需上游确认该接口的签名要求后才能完成真实联调。
+
+迁移 `202611100001_renatus_session_adapter` 扩展原来源 adapter 约束和 Worker 的来源保存函数，无新增表。自动来源切换 adapter 会递增来源修订，使旧 attempt／会话失效；组织授权、来源停用和手动覆盖规则保持。先部署迁移再更新 Web／Worker；手动来源须超管显式改选适配器，自动来源等待下一次目录同步。OpenAPI 6.3.0，完整 94／公开 11。模拟验证不等于真实上游成功换票验收。
+
+验证记录：独立源代码目录及随机临时数据库 schema 的换票／RLS／来源同步／真实生产 HTTP 共 37 项通过（包括 Renatus 与 OAuth 账号复用、到期持久化、失败不签发、修订撤销和 HTTP 保存新 adapter）；测试 schema 自动清理。另通过 OpenAPI 11 项、词典 3 项、TypeScript、目标文件 ESLint 和生产构建。未运行浏览器 UI 验收，未部署该适配器或迁移到生产库。`https://skin.hljumc.cn` 的 ALI 元数据确认 `implementationName=Renatus`；不带凭据的空请求及无效测试 Token 请求均返回 400 `Union signature headers are invalid.`，尚未进入有效 Token 的身份核验，真实成功换票待签名契约确认及专用测试凭据。
+
 2026-11-03 修复：传统 Passport JWT 的 exp／iat／nbf 接受 RFC 7519 NumericDate 的有限小数秒，保留比较精度及 90 秒剩余有效期、30 秒时钟偏差保护。格式拒绝改为独立固定诊断码，详见下方“身份格式错误”；不记录原始令牌、声明值或解析异常。无需数据库迁移，OpenAPI 6.1.1。
 
 2026-11-02 组织授权补充：组织管理员和超管现在可在组织编辑窗口允许／撤销 Launcher 直接换票。Worker 为授权组织按 ALI 自动维护来源；系统设置可选择仅对新建组织自动授权。原超管来源接口继续作为手动配置／停用入口，自动同步不覆盖手动来源。组织授权、网络可用性和 Token 兼容性为不同条件，自动发现不声明完成 UID／日志验收。完整规则见 [组织启动器登录授权](organization-launcher-authorization.md)。
@@ -42,6 +69,8 @@
 启用前必须核实实际 OAuth 和游戏令牌 UID 对应关系、不同账号角色不能交叉使用、多角色不会创建新账号，以及上游/代理/APM 凭据日志脱敏。确认字段是超管对验收的声明，接口不代替真实验收。尚未验收时不要启用，或记录 enabled=false。YITUEM 两域名需分别核实 UID 命名空间，不能因同组织就合并账号。
 
 首版支持核实后的传统 MUA Yggdrasil Connect Passport 令牌：RS256、数字字符串 sub、有效 selectedProfile/exp/aud/jti，不接受 Janus iss。旧版、Janus 或其他不能证明相同 UID 的来源使用浏览器桥接；不能按版本字符串自动开放。
+
+2026-11-10 早先的 Renatus 诊断放行：传统适配器在线验证同一原始 Token 后，发行者检查允许不带 `iss` 或精确的 `iss="Renatus"`（区分大小写、不去空白）；其他发行者仍拒绝。其余 Passport 声明检查保持，截图所示账号 GUID `sub` 仍返回 HTTP 503／`diagnostics.game.GAME_TOKEN_SUBJECT_UNSUPPORTED`。此保留行为仅便于诊断；Renatus 完整身份核验应选择上文的专用适配器，不凭发行者切换协议或绕过 UID／角色校验。
 
 ## 2. Launcher 调用合同
 

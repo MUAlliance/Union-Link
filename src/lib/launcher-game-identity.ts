@@ -6,7 +6,7 @@ import { gameTransport, type GameTransport } from "./launcher-game-network";
 import { AppError } from "./errors";
 import { diagnosticText } from "./diagnostics";
 import { hasMessage } from "./i18n";
-import { yggdrasilEndpoint } from "./yggdrasil-api";
+import { yggdrasilApiUrl, yggdrasilEndpoint } from "./yggdrasil-api";
 
 export class GameLoginError extends AppError {
   constructor(status: number, public code: string) {
@@ -18,7 +18,7 @@ export class GameLoginError extends AppError {
 export function gameCheck(condition: unknown, status: number, code: string): asserts condition {
   if (!condition) throw new GameLoginError(status, code);
 }
-export type GameProvider = { id: string; siteCode: string; revision: number; authApiRoot: string; adapter: string };
+export type GameProvider = { id: string; siteCode: string; revision: number; authApiRoot: string; bsRoot?: string; adapter: string };
 const verifiedIdentity = Symbol("verified-game-identity");
 export type VerifiedGameIdentity = { readonly [verifiedIdentity]: true; subject: string; profile: { id: string; name: string }; upstreamExpiresAt: Date };
 // RFC 7519 NumericDate permits fractional seconds; retain their precision in expiry checks.
@@ -27,11 +27,40 @@ const claims = z.object({ sub: z.string().regex(/^[1-9][0-9]{0,19}$/), selectedP
   exp: numericDate.positive(), nbf: numericDate.optional(), iat: numericDate.optional(),
   aud: z.union([z.string().min(1).max(256), z.array(z.string().min(1).max(256)).min(1).max(8)]), jti: z.string().min(1).max(256) });
 
+const renatusIdentity = z.object({ accountGuid: z.string().uuid(), unionUid: z.string().regex(/^[1-9][0-9]{0,19}$/),
+  selectedProfile: z.object({ id: gameUuid, name: profileName }), expiresAt: z.string().datetime({ offset: true }) });
+
+async function verifyRenatusIdentity(provider: GameProvider, input: { gameAccessToken: string; gameProfile: { id: string; name?: string } },
+  transport: GameTransport, signal: AbortSignal): Promise<VerifiedGameIdentity> {
+  // Pin the credential destination to the registered skin-site origin, never an ALI target or a JWT claim.
+  gameCheck(provider.bsRoot, 503, "PROVIDER_ADAPTER_UNSUPPORTED");
+  const endpoint = new URL("/api/union/member/session/verify", yggdrasilApiUrl(provider.bsRoot));
+  const response = await transport(endpoint, JSON.stringify({ accessToken: input.gameAccessToken, selectedProfile: input.gameProfile.id }), signal);
+  gameCheck(response.status !== 401 && response.status !== 403, 401, "GAME_TOKEN_INVALID");
+  gameCheck(response.status !== 409, 409, "PROFILE_MISMATCH");
+  gameCheck(response.status === 200 && response.contentType.split(";")[0].trim() === "application/json" && response.bytes.length <= 65536,
+    502, "UPSTREAM_UNAVAILABLE");
+  let raw: unknown;
+  try { raw = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(response.bytes)); }
+  catch { throw new GameLoginError(502, "UPSTREAM_UNAVAILABLE"); }
+  const parsed = renatusIdentity.safeParse(raw);
+  // A malformed 200 is an upstream contract failure, never a partly trusted identity.
+  gameCheck(parsed.success, 502, "UPSTREAM_UNAVAILABLE");
+  const identity = parsed.data, upstreamExpiresAt = new Date(identity.expiresAt);
+  gameCheck(Number.isFinite(upstreamExpiresAt.getTime()), 502, "UPSTREAM_UNAVAILABLE");
+  gameCheck(upstreamExpiresAt.getTime() > Date.now() + 90_000, 401, "GAME_TOKEN_EXPIRING");
+  gameCheck(identity.selectedProfile.id === input.gameProfile.id, 409, "PROFILE_MISMATCH");
+  gameCheck(input.gameProfile.name === undefined || input.gameProfile.name === identity.selectedProfile.name, 409, "PROFILE_CHANGED");
+  // Only the verified numeric Union UID joins OAuth identity; account/session GUIDs never become CODE:UID.
+  return { [verifiedIdentity]: true, subject: `${provider.siteCode}:${identity.unionUid}`, profile: identity.selectedProfile, upstreamExpiresAt };
+}
+
 // The only identity-producing entrypoint: full token online validation precedes use of its claims.
 export async function verifyGameIdentity(provider: GameProvider, input: { gameAccessToken: string; gameClientToken?: string; gameProfile: { id: string; name?: string } }, transport: GameTransport = gameTransport): Promise<VerifiedGameIdentity> {
-  gameCheck(provider.adapter === "MUA_YGGC_ONLINE_V1", 503, "PROVIDER_ADAPTER_UNSUPPORTED");
+  gameCheck(provider.adapter === "MUA_YGGC_ONLINE_V1" || provider.adapter === "RENATUS_SESSION_ONLINE_V1", 503, "PROVIDER_ADAPTER_UNSUPPORTED");
   const signal = AbortSignal.timeout(10_000);
   try {
+    if (provider.adapter === "RENATUS_SESSION_ONLINE_V1") return await verifyRenatusIdentity(provider, input, transport, signal);
     const validation = await transport(yggdrasilEndpoint(provider.authApiRoot, "authserver/validate"), JSON.stringify({ accessToken: input.gameAccessToken,
       ...(input.gameClientToken ? { clientToken: input.gameClientToken } : {}) }), signal);
     gameCheck(validation.status !== 400 && validation.status !== 401 && validation.status !== 403, 401, "GAME_TOKEN_INVALID");
@@ -39,10 +68,10 @@ export async function verifyGameIdentity(provider: GameProvider, input: { gameAc
     let header: ReturnType<typeof decodeProtectedHeader>, payload: ReturnType<typeof decodeJwt>;
     try { header = decodeProtectedHeader(input.gameAccessToken); payload = decodeJwt(input.gameAccessToken); }
     catch { throw new GameLoginError(503, "GAME_TOKEN_FORMAT_UNSUPPORTED"); }
-    // This adapter supports traditional Passport game tokens only, not Janus or arbitrary issuers.
+    // Legacy issuer allowance retains claim diagnostics; the Renatus protocol is selected explicitly above.
     gameCheck(header.alg === "RS256", 503, "GAME_TOKEN_ALGORITHM_UNSUPPORTED");
     gameCheck(header.crit === undefined, 503, "GAME_TOKEN_HEADER_UNSUPPORTED");
-    gameCheck(payload.iss === undefined, 503, "GAME_TOKEN_ISSUER_UNSUPPORTED");
+    gameCheck(payload.iss === undefined || payload.iss === "Renatus", 503, "GAME_TOKEN_ISSUER_UNSUPPORTED");
     const parsed = claims.safeParse(payload);
     if (!parsed.success) {
       // Return only a fixed code. Zod issues and claim values may contain credentials or identity data.

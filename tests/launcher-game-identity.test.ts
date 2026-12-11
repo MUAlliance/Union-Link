@@ -52,6 +52,8 @@ test("identity format failures have distinct, redacted public diagnostics after 
     { code: "GAME_TOKEN_HEADER_UNSUPPORTED", header: { alg: "RS256", crit: ["private-claim-marker"] } },
     { code: "GAME_TOKEN_HEADER_UNSUPPORTED", header: { alg: "RS256", crit: null } },
     { code: "GAME_TOKEN_ISSUER_UNSUPPORTED", claims: { ...baseClaims, iss: "private-claim-marker" } },
+    { code: "GAME_TOKEN_ISSUER_UNSUPPORTED", claims: { ...baseClaims, iss: "renatus" } },
+    { code: "GAME_TOKEN_ISSUER_UNSUPPORTED", claims: { ...baseClaims, iss: "Renatus " } },
     { code: "GAME_TOKEN_SUBJECT_UNSUPPORTED", claims: { ...baseClaims, sub: "private-claim-marker" } },
     { code: "GAME_TOKEN_SUBJECT_UNSUPPORTED", claims: { ...baseClaims, sub: 123 } },
     { code: "GAME_TOKEN_SUBJECT_UNSUPPORTED", claims: { ...baseClaims, sub: "0123" } },
@@ -91,6 +93,22 @@ test("identity format failures have distinct, redacted public diagnostics after 
     covered.add(row.code);
   }
   assert.deepEqual([...covered].sort(), [...gameIdentityErrorCodes].sort());
+});
+
+test("Renatus issuer reaches subject diagnostics only after online validation", async () => {
+  const value = token({ iss: "Renatus", sub: "12345678-1234-1234-1234-123456789abc",
+    sid: "87654321-4321-4321-4321-cba987654321", version: 1, iat: now, exp: now + 3600 });
+  const { calls, transport } = network();
+  await assert.rejects(verifyGameIdentity(provider, { gameAccessToken: value, gameProfile: { id: uuid } }, transport),
+    (error: unknown) => error instanceof GameLoginError && error.status === 503 && error.code === "GAME_TOKEN_SUBJECT_UNSUPPORTED");
+  assert.deepEqual(calls, ["https://skin.example/custom/authserver/validate"]);
+
+  let validationCalls = 0;
+  await assert.rejects(verifyGameIdentity(provider, { gameAccessToken: value, gameProfile: { id: uuid } }, async () => {
+    validationCalls++;
+    return { status: 403, contentType: "", bytes: Buffer.alloc(0) };
+  }), (error: unknown) => error instanceof GameLoginError && error.status === 401 && error.code === "GAME_TOKEN_INVALID");
+  assert.equal(validationCalls, 1);
 });
 
 test("invalid upstream validation takes precedence over all token format diagnostics", async () => {

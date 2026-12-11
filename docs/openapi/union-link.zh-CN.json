@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Union Link API",
-    "version": "6.2.0",
+    "version": "6.3.0",
     "description": "公开规范包含启动器认证、成员自查及四个分发读取操作；后台与自动化操作仍仅在受保护完整规范中。路由、包格式与文档版本相互独立。"
   },
   "servers": [
@@ -4328,7 +4328,7 @@
           "Authentication"
         ],
         "summary": "验证游戏身份并签发 Launcher Token",
-        "description": "一次性验证 nonce/verifier、固定来源在线验票、账号 UID 与选中角色归属。gameProfile 是待核对声明，不是登录凭据；通过验证的 CODE:UID 才用于关联本地账号。只支持已核准的新版本 MUA Yggdrasil Connect 适配器；不兼容的旧版使用浏览器桥接。Token 仅只读，有效期不超过 900 秒且早于上游到期 30 秒；不签发 refresh token、不设置网页登录 Cookie。请求不超过 32768 字节，游戏令牌不超过 16384 字符，拒绝额外字段、查询参数及 Authorization；敏感请求/响应必须脱敏且不缓存。重复或丢失响应应新建 attempt；上游撤销的本地传播窗口最长为剩余 15 分钟。",
+        "description": "一次性验证 nonce/verifier、固定来源在线验票、账号 UID 与选中角色归属。gameProfile 是待核对声明，不是登录凭据；通过验证的 CODE:UID 才用于关联本地账号。支持已核准的传统 MUA Yggdrasil Connect 和 Renatus 只读会话验证适配器。Renatus 请求发送至登记站点同源的 /api/union/member/session/verify，以服务端验证的数字 unionUid 关联账号，并核对角色及到期时间；其他来源使用浏览器桥接。Token 仅只读，有效期不超过 900 秒且早于上游到期 30 秒；不签发 refresh token、不设置网页登录 Cookie。请求不超过 32768 字节，游戏令牌不超过 16384 字符，拒绝额外字段、查询参数及 Authorization；敏感请求/响应必须脱敏且不缓存。重复或丢失响应应新建 attempt；上游撤销的本地传播窗口最长为剩余 15 分钟。",
         "x-request-body-max-bytes": 32768,
         "security": [],
         "x-superadmin-only": false,

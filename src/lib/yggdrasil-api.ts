@@ -60,3 +60,9 @@ export function yggdrasilEndpoint(apiRoot: string, path: string) {
   if (!root.pathname.endsWith("/")) root.pathname += "/";
   return new URL(path, root);
 }
+
+export function launcherAdapterForMetadata(metadata: unknown) {
+  const meta = metadata && typeof metadata === "object" && "meta" in metadata ? metadata.meta : undefined;
+  return meta && typeof meta === "object" && "implementationName" in meta && meta.implementationName === "Renatus"
+    ? "RENATUS_SESSION_ONLINE_V1" as const : "MUA_YGGC_ONLINE_V1" as const;
+}

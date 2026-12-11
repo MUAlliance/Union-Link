@@ -1,5 +1,11 @@
 # OpenAPI 兼容性记录
 
+## 6.3.0 · 2026-11-10 Renatus 只读会话适配器
+
+部署记录：临时应用版本 0.3.1b 于同日 18:11（Asia/Shanghai）部署远端并重启 Web／Worker，迁移、备份恢复验证、37 项隔离换票／真实 HTTP 测试和四角色 FORCE RLS 检查通过。上游已临时关闭新核验接口的中心签名要求；HLJU 自动来源已切换专用适配器，公网无效 Token 换票返回预期 401。以下未部署及签名待确认说明为先前实施阶段状态，有效 Token 成功换票尚未验收。
+
+后台来源 GET／PUT 的 adapter 增加 `RENATUS_SESSION_ONLINE_V1`，旧 `MUA_YGGC_ONLINE_V1` 保留；公开换票请求／响应、错误码和权限不变。Renatus 使用登记 bsRoot 同源的固定只读核验接口，以返回的数字 Union UID 复用 OAuth 账号，并核对角色及上游到期时间。授权组织的自动来源按精确 Renatus 元数据选择适配器，切换时递增来源修订；手动来源不自动覆盖。迁移 `202611100001_renatus_session_adapter`，无新增表。兼容性审查范围为后台 GET／PUT 的 adapter 枚举扩展，保留 6.2.0 基线，建立 6.3.0 基线；完整 94／公开 11。真实接口当前有 Union 签名头要求待确认，尚未完成真实成功换票验收，未部署本次适配器。
+
 ## 6.2.0 · 2026-11-09 组织管理员登记服务器
 
 创建服务器移除全局超管前置限制，改为目标组织的 ORG_EDIT（由 ORG_ADMIN 授予，Cookie＋同源）。组织管理员可登记本组织已有 MUA ID，普通 SERVER_ADMIN／SERVER_EDITOR、跨组织、停用成员及归档组织均不放行。新服务器默认不上架、排序为 0；全局排序、上架、归档仍仅超管操作。迁移 `202611090001_organization_server_registration` 为新服务器 INSERT 及登记时展示区间提供组织权限校验；`202611090002_server_registration_readback` 为 INSERT RETURNING 提供直接按行组织判权的 SELECT 策略，避免依赖 STABLE 函数重新查找尚不可见的新行。无新增表。OpenAPI 6.2.0，完整 94／公开 11；权限扩展已审查，保留旧基线。本地两份迁移均已应用，核心／RLS 40 项通过；独立临时 schema 的真实浏览器创建成功（201）、跨组织拒绝（404）、普通服务器编辑拒绝（403）均通过，测试库已清理。远端未部署。

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Union Link API",
-    "version": "6.2.0",
+    "version": "6.3.0",
     "description": "The complete panel reference includes Launcher, client automation, administration and authentication. Documentation access grants no business permissions. Each request still checks scope, RBAC, revisions and lifecycle. Follow upload, review, build and publication stages using actual progress."
   },
   "servers": [
@@ -8201,7 +8201,7 @@
           "Authentication"
         ],
         "summary": "Verify a game identity and issue a Launcher token",
-        "description": "One-use nonce/verifier checks, online validation against a fixed provider, and account UID/profile ownership verification. gameProfile is an untrusted claim, not a credential; verified CODE:UID identifies the local account. Only approved MUA Yggdrasil Connect adapters are supported; other providers use browser login. Read-only tokens last at most 900 seconds and expire 30 seconds before the upstream token. No refresh token or browser Cookie. Body limit 32768 bytes; game token limit 16384 characters; extra fields, query parameters and Authorization are rejected. Redact credentials and disable caching. Start a new attempt after a used attempt or lost response. Upstream revocation may take the remaining 15-minute lifetime to propagate.",
+        "description": "One-use nonce/verifier checks, online validation against a fixed provider, and account UID/profile ownership verification. gameProfile is an untrusted claim, not a credential; verified CODE:UID identifies the local account. Supports approved traditional MUA Yggdrasil Connect and Renatus read-only session verification adapters. Renatus uses /api/union/member/session/verify on the registered skin-site origin; the verified numeric unionUid identifies the account, with profile and expiry checks. Other providers use browser login. Read-only tokens last at most 900 seconds and expire 30 seconds before the upstream token. No refresh token or browser Cookie. Body limit 32768 bytes; game token limit 16384 characters; extra fields, query parameters and Authorization are rejected. Redact credentials and disable caching. Start a new attempt after a used attempt or lost response. Upstream revocation may take the remaining 15-minute lifetime to propagate.",
         "x-request-body-max-bytes": 32768,
         "security": [],
         "x-superadmin-only": false,
@@ -36582,7 +36582,8 @@
                       "adapter": {
                         "type": "string",
                         "enum": [
-                          "MUA_YGGC_ONLINE_V1"
+                          "MUA_YGGC_ONLINE_V1",
+                          "RENATUS_SESSION_ONLINE_V1"
                         ]
                       },
                       "verificationNote": {
@@ -37226,7 +37227,8 @@
                   "adapter": {
                     "type": "string",
                     "enum": [
-                      "MUA_YGGC_ONLINE_V1"
+                      "MUA_YGGC_ONLINE_V1",
+                      "RENATUS_SESSION_ONLINE_V1"
                     ]
                   },
                   "verificationNote": {
@@ -37313,7 +37315,8 @@
                     "adapter": {
                       "type": "string",
                       "enum": [
-                        "MUA_YGGC_ONLINE_V1"
+                        "MUA_YGGC_ONLINE_V1",
+                        "RENATUS_SESSION_ONLINE_V1"
                       ]
                     },
                     "verificationNote": {

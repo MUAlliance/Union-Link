@@ -139,6 +139,43 @@ test("exchange creates a PLAYER LAUNCHER session and preserves OAuth identity ac
   assert.equal(await owner.unionIdentity.count(), 1);
   assert(!JSON.stringify(second).includes("textures"));
 });
+test("Renatus exchange preserves numeric OAuth identity, bounded expiry and revocation", async () => {
+  provider = await as(root, db => saveGameProvider(db, root, { ...cfg(), adapter: "RENATUS_SESSION_ONLINE_V1" }));
+  const expiry = new Date(Date.now() + 180_125).toISOString();
+  const renatus: GameTransport = async (url, body) => {
+    assert.equal(url.href, "https://skin.mualliance.ltd/api/union/member/session/verify");
+    const request = JSON.parse(body!);
+    assert.deepEqual(Object.keys(request), ["accessToken", "selectedProfile"]);
+    if (request.accessToken === "fixture-invalid") return { status: 401, contentType: "application/json", bytes: Buffer.alloc(0) };
+    if (request.selectedProfile !== profileA) return { status: 409, contentType: "application/json", bytes: Buffer.alloc(0) };
+    return { status: 200, contentType: "application/json", bytes: Buffer.from(JSON.stringify({
+      accountGuid: "12345678-1234-4234-8234-123456789abc", unionUid: "123", selectedProfile: { id: profileA, name: "Main" }, expiresAt: expiry })) };
+  };
+  try {
+    const existing = await owner.unionIdentity.findUniqueOrThrow({ where: { subject: "MUA:123" } });
+    const request = await attempt();
+    const issued = await exchangeGameLogin(request, renatus);
+    assert.equal(issued.account.id, existing.accountId);
+    assert.equal(issued.account.unionSubject, "MUA:123");
+    assert.equal(issued.expiresAt, new Date(Date.parse(expiry) - 30_000).toISOString());
+    assert.equal((await actorFromToken(web, issued.token.slice(4))).canManage, false);
+    const stored = await owner.session.findUniqueOrThrow({ where: { tokenHash: tokenDigest(issued.token.slice(4)) } });
+    assert.equal(stored.upstreamExpiresAt?.toISOString(), expiry);
+    assert.equal(stored.gameProfileId, profileA);
+    const count = await owner.session.count();
+    await assert.rejects(exchangeGameLogin({ ...await attempt(), gameAccessToken: "fixture-invalid" }, renatus), /GAME_TOKEN_INVALID/);
+    await assert.rejects(exchangeGameLogin(await attempt(other), renatus), /PROFILE_MISMATCH/);
+    assert.equal(await owner.session.count(), count);
+    await assert.rejects(exchangeGameLogin(request, renatus), /LOGIN_ATTEMPT_USED/);
+    await assert.rejects(as(root, db => saveGameProvider(db, root, { ...cfg(), adapter: "unsupported" })), /INVALID_REQUEST/);
+    await assert.rejects(owner.launcherAuthProvider.update({ where: { id: provider.id }, data: { adapter: "unsupported" } }));
+    provider = await as(root, db => saveGameProvider(db, root, { ...cfg(), adapter: "RENATUS_SESSION_ONLINE_V1" }));
+    await assert.rejects(actorFromToken(web, issued.token.slice(4)));
+  } finally {
+    provider = await as(root, db => saveGameProvider(db, root, cfg()));
+  }
+});
+
 test("fractional Passport dates survive exchange, short session expiry and database persistence", async () => {
   const input = await attempt(), now = Math.floor(Date.now() / 1000), exp = now + 180.125;
   input.gameAccessToken = await new SignJWT({ sub: "123", selectedProfile: profileA, aud: "passport-client", jti: randomUUID(),
@@ -242,7 +279,8 @@ test("production HTTP and optional browser expose Launcher contracts without gra
     const configHeaders={Origin:base,"Content-Type":"application/json",cookie:`mua_session=${cookie}`};
     const noOrigin=await fetch(base+"/api/admin/launcher-providers",{method:"PUT",headers:{"Content-Type":"application/json",cookie:`mua_session=${cookie}`},body:JSON.stringify(cfg())});assert.equal(noOrigin.status,403);
     // The HTTP contract must stay offline; enable/discovery is covered with injected ALI fixtures above.
-    const saved=await fetch(base+"/api/admin/launcher-providers",{method:"PUT",headers:configHeaders,body:JSON.stringify({...cfg(),enabled:false})});assert.equal(saved.status,200);provider=await saved.json();
+    const saved=await fetch(base+"/api/admin/launcher-providers",{method:"PUT",headers:configHeaders,body:JSON.stringify({...cfg(),enabled:false,adapter:"RENATUS_SESSION_ONLINE_V1"})});assert.equal(saved.status,200);provider=await saved.json();
+    assert.equal(provider.adapter,"RENATUS_SESSION_ONLINE_V1");
     assert.equal((await fetch(base+"/api/member",{headers:{Authorization:`Bearer ${session.token}`}})).status,401,"Saving provider configuration must invalidate old sessions");
     provider=await as(root,db=>saveGameProvider(db,root,cfg()));
     if(process.env.MUA_UNION_BROWSER_TEST==="1"){
@@ -387,6 +425,19 @@ test("new-organization defaults, ALI provisioning and revocation preserve existi
   await assert.rejects(actorFromToken(web, issued.token.slice(4)));
   await as(root, db => updateOrganization(db, root, site.organizationId, { launcherLoginEnabled: true, launcherLoginRevision: 1 }));
   await assert.rejects(actorFromToken(web, issued.token.slice(4)), "Reauthorization must not revive old sessions");
+  const beforeAdapter = await owner.launcherAuthProvider.findUniqueOrThrow({ where: { id: source.id } });
+  const renatusRead: SiteReader = async (...args) => {
+    const result = await authRead(...args);
+    return { ...result, bytes: Buffer.from(JSON.stringify({ meta: { serverName: "Fixture", implementationName: "Renatus" }, signaturePublickey: "fixture public key", skinDomains: [] })) };
+  };
+  await as(root, db => requestUnionSync(db, root)); await syncUnionDirectory(worker, directoryRead, renatusRead);
+  const renatusSource = await owner.launcherAuthProvider.findUniqueOrThrow({ where: { id: source.id } });
+  assert.equal(renatusSource.adapter, "RENATUS_SESSION_ONLINE_V1");
+  assert.equal(renatusSource.revision, beforeAdapter.revision + 1);
+  await as(root, db => requestUnionSync(db, root)); await syncUnionDirectory(worker, directoryRead, renatusRead);
+  assert.equal((await owner.launcherAuthProvider.findUniqueOrThrow({ where: { id: source.id } })).revision, renatusSource.revision);
+  await as(root, db => requestUnionSync(db, root)); await syncUnionDirectory(worker, directoryRead, authRead);
+  assert.equal((await owner.launcherAuthProvider.findUniqueOrThrow({ where: { id: source.id } })).adapter, "MUA_YGGC_ONLINE_V1");
   let raced = false;
   const staleRead: SiteReader = async (url, ...args) => {
     if (url.startsWith("https://autoa.example/") && !raced) {
