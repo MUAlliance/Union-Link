@@ -36,6 +36,8 @@ jobs:
       S3_ENDPOINT: http://127.0.0.1:9000
       S3_ACCESS_KEY_ID: minioadmin
       S3_SECRET_ACCESS_KEY: isolated-ci-minio
+      # storage:init creates a fresh disposable Ed25519 key on each runner.
+      SIGNING_PRIVATE_KEY_PATH: .local/ci/signing.pem
       APP_ORIGIN: http://localhost:3001
       NEXT_DIST_DIR: .next/openapi-ci
       NEXT_TELEMETRY_DISABLED: '1'
