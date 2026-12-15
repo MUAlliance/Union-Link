@@ -1,0 +1,105 @@
+name: Release server ZIP
+
+on:
+  push:
+    branches: ['release/**']
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/release-zip.yml
+      - deploy/release/**
+  # Old release branches do not necessarily contain this workflow.
+  schedule:
+    - cron: '23 */6 * * *'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  discover:
+    if: github.event.deleted != true && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.list.outputs.matrix }}
+    steps:
+      - name: Resolve release branches to immutable commits
+        id: list
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            jq -n --arg branch "$GITHUB_REF_NAME" --arg sha "$GITHUB_SHA" \
+              '{branch: $branch, sha: $sha}' > branches.json
+          else
+            gh api --paginate "$repo/branches?per_page=100" \
+              --jq '.[] | select(.name | startswith("release/")) | {branch: .name, sha: .commit.sha}' > branches.json
+          fi
+          # Only a scheduled sweep skips commits with an existing, unexpired ZIP.
+          : > existing.txt
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            gh api --paginate "$repo/actions/artifacts?per_page=100" \
+              --jq '.artifacts[] | select(.expired == false) | .name' > existing.txt
+          fi
+          jq -s . branches.json > refs.json
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, re
+          root = pathlib.Path(".")
+          existing = set((root / "existing.txt").read_text().splitlines())
+          jobs = []
+          for item in json.loads((root / "refs.json").read_text()):
+              branch, sha = item["branch"], item["sha"]
+              if not branch.startswith("release/") or not re.fullmatch(r"[0-9a-f]{40}", sha):
+                  raise ValueError("Invalid release ref")
+              slug = re.sub(r"[^a-zA-Z0-9._-]+", "-", branch)[:80]
+              suffix = hashlib.sha256(branch.encode()).hexdigest()[:8]
+              item["artifact"] = f"union-link-{slug}-{suffix}-{sha[:12]}-linux-amd64"
+              if item["artifact"] not in existing:
+                  jobs.append(item)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              print("matrix=" + json.dumps(jobs, separators=(",", ":")), file=f)
+          print(f"{len(jobs)} release ZIP(s) selected")
+          PY
+
+  package:
+    needs: discover
+    if: needs.discover.outputs.matrix != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.discover.outputs.matrix) }}
+    name: ZIP · ${{ matrix.branch }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Check out packaging tools
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          path: kit
+          persist-credentials: false
+          sparse-checkout: deploy/release
+      - name: Check out release source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ matrix.sha }}
+          path: app
+          persist-credentials: false
+      - name: Build with Node.js 24, smoke-test and export the Docker image
+        working-directory: app
+        env:
+          EXPECTED_SHA: ${{ matrix.sha }}
+          BRANCH: ${{ matrix.branch }}
+          OUTPUT_DIR: ${{ github.workspace }}/bundle
+        run: bash ../kit/deploy/release/package.sh
+      # The artifact download itself is the deployable ZIP, without a second ZIP inside.
+      - name: Upload deployment ZIP
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ${{ matrix.artifact }}
+          path: bundle/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 6
