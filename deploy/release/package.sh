@@ -19,8 +19,19 @@ trap cleanup EXIT
 # Stage only tracked build inputs. No checkout credentials, local .env or signing keys.
 git archive "$sha" -- package.json package-lock.json next.config.ts tsconfig.json \
   postcss.config.mjs prisma.config.ts prisma src public scripts | tar -x -C "$context"
-if git cat-file -e "$sha:rules" 2>/dev/null; then
-  git archive "$sha" rules | tar -x -C "$context"
+# The example generator imports a synthetic fixture during Next's type check.
+for item in rules tests/fixtures/muapack.ts; do
+  if git cat-file -e "$sha:$item" 2>/dev/null; then
+    git archive "$sha" "$item" | tar -x -C "$context"
+  fi
+done
+# The historical release/server lock omitted two optional WASM packages.
+# Use the exact 1.11.3 records from 3628548, only in this build context.
+if [[ "$sha" == e2a26feacf2f61de79c25c8e90d729242277832b ]]; then
+  jq -s '.[0] as $lock | .[1] as $fix | $lock | .packages += $fix' \
+    "$context/package-lock.json" "$here/emnapi-1.11.3.json" > "$temp/lock.json"
+  mv "$temp/lock.json" "$context/package-lock.json"
+  echo "Applied the two missing release/server lock entries for $sha"
 fi
 if find "$context" \( -name '.env*' -o -name '*.pem' -o -name '*.key' -o -name '*.p12' \) -print -quit | grep -q .; then
   echo "Unexpected secret file in build inputs" >&2
