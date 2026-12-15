@@ -1,0 +1,23 @@
+name: union-link
+services:
+  web:
+    image: union-link:BUILD_SHA
+    pull_policy: never
+    restart: unless-stopped
+    init: true
+    env_file: ./web.env
+    ports:
+      - "127.0.0.1:3001:3001"
+    volumes:
+      - type: bind
+        source: ./keys
+        target: /run/union-link
+        read_only: true
+        bind:
+          create_host_path: false
+    environment:
+      NODE_ENV: production
+      NEXT_DIST_DIR: .next
+      SIGNING_PRIVATE_KEY_PATH: /run/union-link/ed25519.pem
+    security_opt:
+      - no-new-privileges:true
