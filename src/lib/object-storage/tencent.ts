@@ -33,7 +33,9 @@ export function createTencentStorage(config: StorageConfiguration): ObjectStorag
     putObject: async input => {
       await immutable(input.Bucket, input.IfNoneMatch);
       const { body, md5 } = nativePut(input);
-      return call("putObject", { ...input, Body: body, Headers: { ...headers(input), ...(md5 ? { "Content-MD5": md5 } : {}) } });
+      // COS can return 304 for the SDK's If-None-Match before checking x-cos-forbid-overwrite.
+      // Keep the native atomic guard in headers(input) and omit the redundant HTTP condition.
+      return call("putObject", { ...input, IfNoneMatch: undefined, Body: body, Headers: { ...headers(input), ...(md5 ? { "Content-MD5": md5 } : {}) } });
     },
     deleteObject: input => call("deleteObject", input),
     deleteObjects: input => call("deleteMultipleObject", { Bucket: input.Bucket, Objects: input.Delete.Objects }),

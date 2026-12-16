@@ -127,6 +127,10 @@ async function fixture(t: TestContext, provider: "ali" | "tencent" | "huawei") {
     }
     if (request.method === "DELETE") { objects.delete(key); response.writeHead(204); return response.end(); }
     if (request.method === "PUT") {
+      // Guangzhou COS evaluates the SDK's HTTP precondition before its native overwrite guard.
+      if (provider === "tencent" && stored && request.headers["if-none-match"] === "*") {
+        response.writeHead(304); return response.end();
+      }
       if (stored && !ignoreForbid && request.headers[`${prefix}forbid-overwrite`] === "true") return fail(409, "FileAlreadyExists");
       const source = request.headers[`${prefix}copy-source`] as string | undefined;
       if (source) {
