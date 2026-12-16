@@ -117,6 +117,7 @@ test("Output collector enforces byte/file bounds and propagates cancellation wit
 class FakeDocker implements DockerTransport {
   calls: string[][] = []; containers = new Map<string, string[]>(); volumes = new Set<string>(); counter = 0;
   runtime = "runsc"; fingerprint = "Starting gVisor"; effective = "0000000000000000"; javaCode = 0;
+  dmesgError = ""; release = "4.19.0-gvisor"; version = "Linux version 4.19.0-gvisor #1 SMP";
   onJava?: () => void;
   constructor(readonly p = policy) {}
   async run(args: string[], options: DockerOptions = {}): Promise<DockerReply> {
@@ -137,7 +138,9 @@ class FakeDocker implements DockerTransport {
     }
     if (args[0] === "rm") { const name = args.at(-1)!; for (const [id, create] of this.containers) if (id === name || create[create.indexOf("--name") + 1] === name) this.containers.delete(id); return reply(); }
     if (args[0] === "cp") { if (options.input) for await (const chunk of options.input) assert.ok(chunk); return reply(); }
-    if (args.includes("/bin/dmesg")) return reply(this.fingerprint);
+    if (args.includes("/bin/dmesg")) return this.dmesgError ? { stdout: "", code: 1, stderr: this.dmesgError } : reply(this.fingerprint);
+    if (args.includes("/bin/uname")) return reply(this.release + "\n");
+    if (args.includes("/proc/version")) return reply(this.version + "\n");
     if (args.includes("/proc/self/status")) return reply(`Uid:\t65532\t65532\t65532\t65532\nCapEff:\t${this.effective}\nCapPrm:\t0000000000000000\nNoNewPrivs:\t1\n`);
     if (args.includes("/opt/java/openjdk/bin/java")) { this.onJava?.(); options.signal?.throwIfAborted(); return reply("", this.javaCode); }
     if (args.includes("/opt/unionlink/seal.mjs")) return reply("SEALED\n");
@@ -149,6 +152,33 @@ async function execution(fake: FakeDocker, root: string, observer?: ExecutionObs
   const local = join(root, "processor.jar"); await writeFile(local, input);
   return new DockerExecutionBackend(fake.p, fake, observer).execute(plan(), new Map([["processor.jar", local]]), join(root, "result"), AbortSignal.timeout(10000));
 }
+
+const deniedLog = "dmesg: read kernel buffer failed: Operation not permitted\n";
+test("Restricted dmesg requires consistent unprivileged gVisor identification on probes and both execution containers", async () => folder(async root => {
+  const docker = new FakeDocker(); docker.dmesgError = deniedLog;
+  await new DockerExecutionBackend(policy, docker).probe();
+  await execution(docker, root);
+  for (const path of ["/bin/uname", "/proc/version"]) {
+    const checks = docker.calls.filter(args => args.includes(path));
+    assert.equal(checks.length, 3);
+    assert(checks.every(args => args.includes("--user=65532:65532")));
+  }
+  assert.equal(docker.containers.size + docker.volumes.size, 0);
+}));
+test("Kernel checks fail closed on ordinary Linux, inconsistent guest versions, unexpected errors or capability leakage", async () => {
+  for (const invalid of [
+    { release: "6.8.0-generic", version: "Linux version 6.8.0-generic #1 SMP" },
+    { version: "Linux version 4.19.0-gvisor-other #1 SMP" },
+    { release: "4.19.0-gvisor-fake", version: "Linux version 4.19.0-gvisor-fake #1 SMP" },
+    { dmesgError: "docker: permission denied" }, { dmesgError: "", fingerprint: "Linux" },
+    { effective: "0000000000000020" },
+  ]) {
+    const docker = Object.assign(new FakeDocker(), { dmesgError: deniedLog }, invalid);
+    await assert.rejects(new DockerExecutionBackend(policy, docker).probe(), ExecutionError);
+    assert(!docker.calls.some(args => args.includes("/opt/java/openjdk/bin/java")));
+    assert.equal(docker.containers.size + docker.volumes.size, 0);
+  }
+});
 
 test("Execution telemetry follows actual immutable container IDs and confirms cleanup on success or failure", async () => {
   for (const failed of [false, true]) await folder(async root => {

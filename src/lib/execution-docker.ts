@@ -62,6 +62,22 @@ export class DockerExecutionBackend {
     }
     return snapshot;
   }
+  private async verifyKernel(name: string, signal: AbortSignal) {
+    const log = await this.docker.run(["exec", "--user=0:0", name, "/bin/dmesg"], { signal });
+    if (log.code === 0) {
+      if (log.stdout.includes("Starting gVisor")) return;
+    } else if (log.code === 1 && !log.stdout.trim() &&
+      /^dmesg: read kernel buffer failed: (Operation not permitted|Permission denied)$/.test(log.stderr.trim())) {
+      // A restricted syslog syscall must not require CAP_SYSLOG or a weaker seccomp profile.
+      // Cross-check the guest release from two interfaces before loading any user inputs.
+      const release = (await this.must(["exec", "--user=" + UID, name, "/bin/uname", "-r"], { signal })).trim();
+      const version = (await this.must(["exec", "--user=" + UID, name, "/bin/cat", "/proc/version"], { signal })).trim();
+      if (/^\d+\.\d+\.\d+-gvisor$/.test(release) && version.startsWith("Linux version " + release + " ")) return;
+    } else {
+      throw new ExecutionError("unavailable", true, "dmesg");
+    }
+    throw new ExecutionError("configuration", false, "gvisor-fingerprint");
+  }
   private async attest(name: string, signal: AbortSignal, seed = false) {
     const value = decode<Container>(await this.must(["inspect", "--format", "{{json .}}", name], { signal })), h = value.HostConfig, p = this.policy;
     if (h.Runtime !== "runsc" || !h.ReadonlyRootfs || h.Privileged || h.NetworkMode !== "none" || value.Config.User !== "0:0" ||
@@ -71,8 +87,7 @@ export class DockerExecutionBackend {
       h.Tmpfs?.["/tmp"] !== `rw,nosuid,nodev,noexec,size=${p.tmpMiB}m,mode=1777` ||
       !seed && h.Tmpfs?.["/workspace"] !== `rw,nosuid,nodev,size=${p.workspaceMiB}m,uid=65532,gid=65532,mode=0700`)
       throw new ExecutionError("configuration", false, "container-policy");
-    const fingerprint = await this.must(["exec", "--user=0:0", name, "/bin/dmesg"], { signal });
-    if (!fingerprint.includes("Starting gVisor")) throw new ExecutionError("configuration", false, "gvisor-fingerprint");
+    await this.verifyKernel(name, signal);
     const status = await this.must(["exec", `--user=${UID}`, name, "/bin/cat", "/proc/self/status"], { signal });
     if (!/^Uid:\s+65532\s+65532\s+65532\s+65532\s*$/m.test(status) || !/^CapEff:\s+0+\s*$/m.test(status) || !/^CapPrm:\s+0+\s*$/m.test(status) || !/^NoNewPrivs:\s+1\s*$/m.test(status))
       throw new ExecutionError("configuration", false, "installer-identity");

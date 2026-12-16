@@ -94,6 +94,8 @@ macOS 的三个 `.plist.example` 分别监督 Colima VM、Worker、独立 janito
 
 `npm run test:execution` 是离线协议、恶意归档、Docker 传输替身及 Forge 迁移测试；普通 `npm test` 同时验证数据库流程中的延迟重排／退出取消。`sandbox:check` 实际启动 runsc 探针，检查镜像/架构、内核指纹、UID、capabilities、NoNewPrivs 与 Java；不满足即非零退出。
 
+探针、输入容器和 Java 执行容器都先核对 Docker 的 runsc 运行时与隔离配置。能读取 `dmesg` 时必须找到 `Starting gVisor`。仅当 `dmesg` 明确报告内核日志读取权限不足时，才以 UID 65532 交叉核对 `uname -r` 和 `/proc/version`，要求两者指向相同的 `主版本.次版本.补丁号-gvisor` 内核。其他异常或标识不符均停止执行。此机制依赖可信的 Docker 守护进程和已固定摘要的执行镜像。无需授予 SYSLOG 权限、关闭 seccomp 或调整宿主机的内核日志限制。
+
 `sandbox:verify` 先执行真实检查，再使用独立随机 namespace 编译并运行仓库内的可信 Java 21 探针，需要 JDK 21 的 javac/jar（可通过 SANDBOX_JAVAC_BIN/SANDBOX_JAR_BIN 指定）。这两个编译工具只用于验收固定源码，不用于处理安装器。探针逐项验证断网、凭据边界、根目录/输入只读、遗留后代停止、tmpfs 耗尽、PID 上限、链接产物拒绝、输入改写拒绝、超时、Java heap 限制、日志溢出、取消及每次资源清空；仅接受相应错误类型，基础设施故障不能冒充通过。CPU/cgroup 硬限制由 daemon 能力和容器 inspect 校验；Java OOM 不等于验证了宿主 OOM killer。
 
 目标机另须验证：真实 Forge 1.20.1/47.4.0、NeoForge 1.21.1/21.1.256 的完整新缓存构建与签名；Linux amd64/arm64、Intel/Apple Silicon macOS 分别留档运行时版本、镜像摘要、OS/内核、探针结果和耗时。模拟架构不算实机。故障矩阵还包括执行中 kill Worker、Docker daemon 重启、整机/VM 冷启动、数据库短时不可用与两节点租约交接，检查单次发布、无错误 READY、无跨任务污染与截止时间后资源回收。会中断服务的故障注入在专用验收节点执行。
